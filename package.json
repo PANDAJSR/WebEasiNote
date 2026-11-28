@@ -20,7 +20,8 @@
     "preview": "vite preview",
     "watch:enbx": "node scripts/watch-enbx.mjs",
     "test": "tsx --test tests/*.test.ts tests/*.test.tsx",
-    "analyze:performance": "tsx scripts/analyze-render-performance.ts"
+    "analyze:performance": "tsx scripts/analyze-render-performance.ts",
+    "compare:rendering": "tsx scripts/compare-rendering.ts"
   },
   "build": {
     "appId": "com.pandajsr.webeasinote",
@@ -74,6 +75,7 @@
     "electron": "^41.0.2",
     "electron-builder": "^26.8.1",
     "happy-dom": "^21.0.3",
+    "playwright": "^1.65.1",
     "tsx": "^4.23.15",
     "typescript": "^5.3.3",
     "vite": "^5.0.8",

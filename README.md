@@ -49,6 +49,10 @@ pnpm build
 pnpm preview
 ```
 
+## 批量渲染差异检查
+
+批量检查 ENBX 渲染兼容性：运行 `pnpm compare:rendering "课件目录"`，对照课件内嵌的官方逐页预览，生成差异分数、红框热图和可筛选的 HTML 报告。安装与参数见 [视觉差异工具](docs/visual-diff.md)。
+
 ## Electron 桌面版
 
 开发模式（连接 Vite 开发服务器）：
