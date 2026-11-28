@@ -24,6 +24,7 @@ export function CloudViewer({ manifestUrl, ...props }: CloudViewerProps) {
   const [changeSource, setChangeSource] = useState<SlideChangeSource>('programmatic')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [loadingRequest, setLoadingRequest] = useState<number | null>(null)
   const [attempt, setAttempt] = useState(0)
   const generation = useRef(0)
   const intent = useRef(new NavigationIntent())
@@ -36,6 +37,7 @@ export function CloudViewer({ manifestUrl, ...props }: CloudViewerProps) {
     sourceRef.current = current
     let active = true
     setBusy(true)
+    setLoadingRequest(generation.current)
     setError('')
     void (async () => {
       try {
@@ -46,7 +48,12 @@ export function CloudViewer({ manifestUrl, ...props }: CloudViewerProps) {
         setSlides(current.projectSlides())
       } catch (reason) {
         if (active) setError((reason as Error).message)
-      } finally { if (active) setBusy(false) }
+      } finally {
+        if (active) {
+          setBusy(false)
+          setLoadingRequest(null)
+        }
+      }
     })()
     return () => {
       active = false
@@ -95,6 +102,7 @@ export function CloudViewer({ manifestUrl, ...props }: CloudViewerProps) {
       pending.current = null
       setSlides([])
       setBusy(false)
+      setLoadingRequest(null)
       return
     }
     if (message.type !== 'enbx:cancel-navigation' || message.requestId !== props.navigationCommand?.requestId) return
@@ -103,6 +111,7 @@ export function CloudViewer({ manifestUrl, ...props }: CloudViewerProps) {
     pending.current?.reject(new Error('翻页已取消'))
     pending.current = null
     setBusy(false)
+    setLoadingRequest(null)
   }), [props.navigationCommand?.requestId])
 
   const handleSlideChange = async (target: number, nextSource: SlideChangeSource = 'programmatic') => {
@@ -114,6 +123,8 @@ export function CloudViewer({ manifestUrl, ...props }: CloudViewerProps) {
     console.info(`[CloudLoading] navigation-start session=${current.sessionId} page=${target + 1} request=${id} cached=${current.loaded.has(target)}`)
     retryTarget.current = target
     setBusy(true)
+    // busy 继续控制后台预加载；缓存命中无需显示加载提示。
+    setLoadingRequest(current.loaded.has(target) ? null : id)
     setError('')
     try {
       await intent.current.run(() => current.ensureSlide(target), () =>
@@ -131,6 +142,7 @@ export function CloudViewer({ manifestUrl, ...props }: CloudViewerProps) {
         console.info(`[CloudLoading] navigation-settled session=${current.sessionId} page=${target + 1} request=${id}`)
         pending.current = null
         setBusy(false)
+        setLoadingRequest(null)
       }
     }
   }
@@ -149,9 +161,7 @@ export function CloudViewer({ manifestUrl, ...props }: CloudViewerProps) {
       onSlideChange={handleSlideChange} onSaveAs={handleSaveAs}
       onNavigationResult={(requestId, page) => postToEnbxHost({ type: 'enbx:navigation-complete',
         sessionId: source.sessionId, requestId, page })} /></SlidePreviewLoader.Provider>}
-    {busy && <div style={{ position: 'absolute', top: 12, left: '50%', zIndex: 1000, background: '#ffffff', padding: 8 }}>
-      <Spin size='small' /> 正在加载页面…
-    </div>}
+    {loadingRequest !== null && <CloudLoadingIndicator key={loadingRequest} />}
     {error && <div style={{ position: 'absolute', top: 48, left: '10%', right: '10%', zIndex: 1000 }}>
       <Alert type='error' message={error} action={<Button onClick={() => {
         if (slides.length) void handleSlideChange(retryTarget.current).catch(() => undefined)
@@ -159,4 +169,16 @@ export function CloudViewer({ manifestUrl, ...props }: CloudViewerProps) {
       }}>重试</Button>} />
     </div>}
   </>
+}
+
+function CloudLoadingIndicator() {
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(true), 250)
+    return () => clearTimeout(timer)
+  }, [])
+
+  return visible && <div style={{ position: 'absolute', top: 12, left: '50%', zIndex: 1000, background: '#ffffff', padding: 8 }}>
+    <Spin size='small' /> 正在加载页面…
+  </div>
 }
