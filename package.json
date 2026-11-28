@@ -21,7 +21,8 @@
     "watch:enbx": "node scripts/watch-enbx.mjs",
     "test": "tsx --test tests/*.test.ts tests/*.test.tsx",
     "analyze:performance": "tsx scripts/analyze-render-performance.ts",
-    "compare:rendering": "tsx scripts/compare-rendering.ts"
+    "compare:rendering": "tsx scripts/compare-rendering.ts",
+    "report:rendering": "tsx scripts/rebuild-visual-report.ts"
   },
   "build": {
     "appId": "com.pandajsr.webeasinote",

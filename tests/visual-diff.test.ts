@@ -55,3 +55,16 @@ test('报告转义来自文件名和日志的 HTML', () => {
     pages: [{ file: '<img src=x onerror=alert(1)>', status: 'error', error: '<script>bad()</script>' }] })
   assert.ok(!html.includes('<img src=x')); assert.ok(html.includes('&lt;script&gt;bad()&lt;/script&gt;'))
 })
+
+test('报告使用内嵌预览且默认展开第一页，原始 PNG 保留独立链接', () => {
+  const preview = 'data:image/jpeg;base64,dGVzdA=='
+  const images = { reference: 'page-official.png', actual: 'page-weben.png', annotated: 'page-diff.png' }
+  const html = htmlReport({ version: 1, generatedAt: '', environment: { platform: '', browser: '', mode: '' },
+    options: { tolerance: 0.06, shift: 1, tileSize: 16, minRegionPixels: 24, timeout: 1000, settle: 0, maxPages: 1 },
+    pages: [{ file: 'test.enbx', page: 1, status: 'ok', score: 1, affectedPercent: 2, ssim: 0.9, images }] },
+  new Map(Object.values(images).map(image => [image, preview])))
+  assert.equal((html.match(/src="data:image\/jpeg;base64,dGVzdA=="/g) ?? []).length, 3)
+  assert.ok(html.includes('<details open>'))
+  assert.ok(html.includes('href="page-official.png" target="_blank"'))
+  assert.ok(html.includes('id="expand"')); assert.ok(html.includes('id="image-viewer"'))
+})

@@ -27,7 +27,7 @@ export interface VisualReport {
 const escape = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, character =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!)
 
-export function htmlReport(report: VisualReport) {
+export function htmlReport(report: VisualReport, previews: ReadonlyMap<string, string> = new Map()) {
   const rows = [...report.pages].sort((a, b) => (b.score ?? -1) - (a.score ?? -1))
   const completed = rows.filter(row => row.status === 'ok')
   const average = completed.reduce((sum, row) => sum + row.score!, 0) / Math.max(1, completed.length)
@@ -39,6 +39,8 @@ article{background:white;padding:18px;margin:20px 0;border-radius:10px}summary{c
 figure{margin:14px 0}a{color:#1263bc}label{margin-right:20px}p{line-height:1.7}li{margin:6px 0}
 table{border-collapse:collapse}td,th{padding:6px 12px;border:1px solid #ddd}button{padding:6px 12px}
 @media(max-width:900px){.images{grid-template-columns:1fr}}.warning{color:#8b4300}
+dialog{max-width:96vw;max-height:96vh;padding:12px;border:0;border-radius:8px}dialog::backdrop{background:#000b}
+dialog img{display:block;max-width:90vw;max-height:85vh;object-fit:contain}dialog button{float:right;margin-bottom:8px}
 </style><h1>WebEN 与 ENBX 内嵌官方预览的渲染差异</h1>
 <p>成功 ${completed.length} 页；跳过 ${rows.filter(row => row.status === 'skipped').length} 项；失败 ${rows.filter(row => row.status === 'error').length} 项。
 平均差异分数 ${average.toFixed(2)} / 100。按差异从大到小排序。<a href="report.json">完整 JSON</a></p>
@@ -50,20 +52,31 @@ table{border-collapse:collapse}td,th{padding:6px 12px;border:1px solid #ddd}butt
 阈值 ${report.options.tolerance} · 位置容差 ${report.options.shift}px</p>
 <label>最低差异分数 <input id="minimum" type="number" min="0" max="100" value="0" step="0.1"></label>
 <label><input id="problems" type="checkbox">只看失败或跳过</label>
-${rows.map(row => `<article data-score="${row.score ?? -1}" data-status="${row.status}"><details ${row.status !== 'ok' ? 'open' : ''}>
+<button id="expand" type="button">全部展开</button> <button id="collapse" type="button">全部收起</button>
+<p>点击页面标题展开三图对照，点击图片放大。HTML 已内嵌预览图片；原始无损 PNG 保存在旁边的子目录中。</p>
+${rows.map((row, rowIndex) => `<article data-score="${row.score ?? -1}" data-status="${row.status}"><details ${rowIndex === 0 || row.status !== 'ok' ? 'open' : ''}>
 <summary>${escape(row.file)}${row.page ? ` · 第 ${row.page} 页` : ''} · ${row.status === 'ok'
     ? `差异 ${row.score!.toFixed(2)} / 100 · 面积 ${row.affectedPercent!.toFixed(2)}% · SSIM ${row.ssim!.toFixed(4)}`
     : escape(row.status)}</summary>
 ${row.error ? `<p class="warning">${escape(row.error)}</p>` : ''}
 ${row.warnings?.length ? `<ul class="warning">${row.warnings.map(warning => `<li>${escape(warning)}</li>`).join('')}</ul>` : ''}
 ${row.images ? `<div class="images">${[['官方预览', row.images.reference], ['WebEN 渲染', row.images.actual], ['差异标注', row.images.annotated]].map(([title, image]) =>
-    `<figure><figcaption>${title}</figcaption><a href="${escape(image)}" target="_blank" rel="noopener"><img loading="lazy" src="${escape(image)}"></a></figure>`).join('')}</div>` : ''}
+    `<figure><figcaption>${title} · <a href="${escape(image)}" target="_blank" rel="noopener">原始 PNG</a></figcaption><a data-enlarge href="${escape(image)}"><img loading="lazy" alt="${title}" src="${escape(previews.get(image) ?? image)}"></a><p class="warning" data-image-error hidden>图片加载失败，请用浏览器打开报告；若查看原始 PNG，请保留 HTML 旁边的图片目录。</p></figure>`).join('')}</div>` : ''}
 ${row.regions?.length ? `<p>${row.width} × ${row.height} 图像坐标，共 ${row.regions.length} 个差异区域。</p><table><tr><th>编号</th><th>x, y</th><th>宽 × 高</th><th>受影响像素</th><th>区域平均残差 / 100</th></tr>
 ${row.regions.map((region, index) => `<tr><td>#${index + 1}</td><td>${region.x}, ${region.y}</td><td>${region.width} × ${region.height}</td><td>${region.affectedPixels}</td><td>${region.severity.toFixed(2)}</td></tr>`).join('')}</table>` : ''}
 </details></article>`).join('')}
+<dialog id="image-viewer"><button id="close-image" type="button">关闭</button><img alt="放大预览"></dialog>
 <script>
 function filter(){document.querySelectorAll('article').forEach(row=>{row.hidden=document.getElementById('problems').checked
 ?row.dataset.status==='ok':row.dataset.status==='ok'&&Number(row.dataset.score)<Number(document.getElementById('minimum').value)})}
 document.getElementById('minimum').addEventListener('input',filter);document.getElementById('problems').addEventListener('change',filter);
+document.getElementById('expand').addEventListener('click',()=>document.querySelectorAll('article:not([hidden]) details').forEach(item=>item.open=true));
+document.getElementById('collapse').addEventListener('click',()=>document.querySelectorAll('details').forEach(item=>item.open=false));
+const viewer=document.getElementById('image-viewer');
+document.querySelectorAll('[data-enlarge]').forEach(link=>link.addEventListener('click',event=>{
+event.preventDefault();const source=link.querySelector('img');viewer.querySelector('img').src=source.src;viewer.querySelector('img').alt=source.alt;viewer.showModal();}));
+document.getElementById('close-image').addEventListener('click',()=>viewer.close());
+document.querySelectorAll('.images img').forEach(image=>{const fail=()=>image.closest('figure').querySelector('[data-image-error]').hidden=false;
+image.addEventListener('error',fail);if(image.complete&&!image.naturalWidth)fail();});
 </script></html>`
 }

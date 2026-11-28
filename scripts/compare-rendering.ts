@@ -7,7 +7,8 @@ import { createServer } from 'vite'
 import { chromium, type Page } from 'playwright'
 import JSZip from 'jszip'
 import { compareImages, decodeImage, defaults, drawAnnotations } from './visual-diff/metrics'
-import { htmlReport, type VisualReport } from './visual-diff/report'
+import type { VisualReport } from './visual-diff/report'
+import { writeVisualReport } from './visual-diff/write-report'
 import type { visualHarness } from './visual-diff/harness'
 
 declare global { interface Window { visualHarness: typeof visualHarness } }
@@ -57,10 +58,8 @@ if (!files.size) throw new Error('未找到 ENBX 文件')
 await mkdir(output, { recursive: true })
 const report: VisualReport = { version: 1, generatedAt: new Date().toISOString(), options,
   environment: { platform: process.platform, browser: '', mode: 'saved-static-edit' }, pages: [] }
-async function save() {
-  await writeFile(path.join(output, 'report.json'), JSON.stringify(report, null, 2))
-  await writeFile(path.join(output, 'index.html'), htmlReport(report))
-}
+const previewCache = new Map<string, string>()
+const save = () => writeVisualReport(output, report, previewCache)
 
 async function screenshot(page: Page) {
   const locator = page.locator('#visual-slide')
