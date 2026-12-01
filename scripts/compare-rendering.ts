@@ -155,10 +155,10 @@ try {
           if (meta.animations || meta.types.some(type => ['video', 'audio', 'flash', 'activity', 'solarSystem'].includes(type))) {
             warnings.push('包含动画或动态内容，请检查官方预览与静态截图的状态是否一致')
           }
-          const { heat: _heat, ...metrics } = result
+          const { heat: _heat, annotationMask: _mask, ...metrics } = result
           report.pages.push({ file, page: index + 1, status: 'ok', ...metrics, width: actual.width, height: actual.height,
             images, warnings: [...new Set(warnings)], metadata: { ...meta, ...details } })
-          console.log(`${path.basename(file)} 第 ${index + 1} 页：差异 ${result.score.toFixed(2)}，面积 ${result.affectedPercent.toFixed(2)}%，${result.regions.length} 个区域`)
+          console.log(`${path.basename(file)} 第 ${index + 1} 页：差异 ${result.score.toFixed(2)}，面积 ${result.affectedPercent.toFixed(2)}%，${result.regions.filter(region => region.level !== 'minor').length} 个重点区域，${result.regions.filter(region => region.level === 'minor').length} 个细微区域`)
         } catch (error) {
           report.pages.push({ file, page: index + 1, status: 'error', error: String(error), warnings: messages.slice(before) })
           console.error(`${path.basename(file)} 第 ${index + 1} 页失败：${error}`)

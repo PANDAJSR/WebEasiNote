@@ -1,4 +1,6 @@
 import { createCanvas, loadImage } from '@napi-rs/canvas'
+import { findRegions, type Region } from './regions'
+export type { Region } from './regions'
 
 export interface DiffOptions {
   tolerance: number
@@ -8,20 +10,14 @@ export interface DiffOptions {
 }
 
 export const defaults: DiffOptions = { tolerance: 0.06, shift: 1, tileSize: 16, minRegionPixels: 24 }
-export interface Region {
-  x: number
-  y: number
-  width: number
-  height: number
-  affectedPixels: number
-  severity: number
-}
 export interface DiffResult {
+  algorithm: 'perceptual-v2'
   score: number
   affectedPercent: number
   ssim: number
   regions: Region[]
   heat: Float32Array
+  annotationMask: Uint8Array
 }
 
 /** 透明图统一铺白底；只允许相同比例的图像在调用端规范到同一尺寸。 */
@@ -88,7 +84,6 @@ export function compareImages(reference: Uint8ClampedArray, actual: Uint8Clamped
       localDistance(b, a, x, y, width, height, config.shift))
   }
   const columns = Math.ceil(width / config.tileSize), rows = Math.ceil(height / config.tileSize)
-  const tiles: { loss: number; changed: number; residual: number; count: number }[] = []
   let totalLoss = 0, totalResidual = 0, affected = 0, totalSsim = 0
   for (let ty = 0; ty < rows; ty++) for (let tx = 0; tx < columns; tx++) {
     let sa = 0, sb = 0, aa = 0, bb = 0, ab = 0, residual = 0, changed = 0, count = 0
@@ -109,34 +104,12 @@ export function compareImages(reference: Uint8ClampedArray, actual: Uint8Clamped
         + Math.max(0, bb / count - mb * mb) + 0.0009))))
     // 邻域颜色已匹配时抑制 SSIM 对轻微偏移的惩罚；SSIM 原值仍单独报告。
     const loss = (1 - ssim) / 2 * Math.min(1, residual / count / 0.02)
-    tiles.push({ loss, changed, residual, count })
     totalLoss += loss * count; totalResidual += residual; totalSsim += ssim * count; affected += changed
   }
-  const visited = new Uint8Array(tiles.length), regions: Region[] = []
-  for (let seed = 0; seed < tiles.length; seed++) {
-    if (visited[seed] || !tiles[seed].changed) continue
-    const queue = [seed]
-    visited[seed] = 1
-    let minX = columns, minY = rows, maxX = 0, maxY = 0, changed = 0, residual = 0, count = 0
-    for (let cursor = 0; cursor < queue.length; cursor++) {
-      const index = queue[cursor], x = index % columns, y = Math.floor(index / columns), tile = tiles[index]
-      minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y)
-      changed += tile.changed; residual += tile.residual; count += tile.count
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-        const xx = x + dx, yy = y + dy, next = yy * columns + xx
-        if (xx >= 0 && xx < columns && yy >= 0 && yy < rows && !visited[next] && tiles[next].changed) {
-          visited[next] = 1; queue.push(next)
-        }
-      }
-    }
-    if (changed >= config.minRegionPixels) regions.push({ x: minX * config.tileSize, y: minY * config.tileSize,
-      width: Math.min(width, (maxX + 1) * config.tileSize) - minX * config.tileSize,
-      height: Math.min(height, (maxY + 1) * config.tileSize) - minY * config.tileSize,
-      affectedPixels: changed, severity: 100 * residual / count })
-  }
-  return { score: 100 * (0.6 * totalResidual + 0.4 * totalLoss) / (width * height),
+  const { regions, annotationMask } = findRegions(heat, width, height, config.tolerance, config.minRegionPixels)
+  return { algorithm: 'perceptual-v2', score: 100 * (0.6 * totalResidual + 0.4 * totalLoss) / (width * height),
     affectedPercent: 100 * affected / (width * height), ssim: totalSsim / (width * height),
-    regions: regions.sort((a, b) => b.affectedPixels - a.affectedPixels), heat }
+    regions, heat, annotationMask }
 }
 
 export async function drawAnnotations(actual: Buffer, width: number, height: number, result: DiffResult) {
@@ -145,16 +118,19 @@ export async function drawAnnotations(actual: Buffer, width: number, height: num
   const overlay = context.createImageData(width, height)
   for (let i = 0; i < result.heat.length; i++) {
     overlay.data[i * 4] = 255
-    overlay.data[i * 4 + 3] = Math.round(Math.min(0.7, result.heat[i] * 2) * 255)
+    overlay.data[i * 4 + 1] = result.annotationMask[i] === 2 ? 145 : 23
+    overlay.data[i * 4 + 3] = result.annotationMask[i] ? Math.round(Math.min(0.55, result.heat[i]) * 255) : 0
   }
   const heatCanvas = createCanvas(width, height)
   heatCanvas.getContext('2d').putImageData(overlay, 0, 0)
   context.drawImage(heatCanvas, 0, 0)
   context.strokeStyle = '#ff1744'; context.lineWidth = 2; context.font = 'bold 14px sans-serif'
   result.regions.forEach((region, index) => {
+    if (region.level === 'minor') return
+    context.strokeStyle = region.level === 'major' ? '#ff1744' : '#e89000'
     context.strokeRect(region.x + 1, region.y + 1, Math.max(1, region.width - 2), Math.max(1, region.height - 2))
     const y = Math.max(16, region.y)
-    context.fillStyle = '#b00020'; context.fillRect(region.x, y - 16, 40, 17)
+    context.fillStyle = region.level === 'major' ? '#b00020' : '#925900'; context.fillRect(region.x, y - 16, 48, 17)
     context.fillStyle = '#fff'; context.fillText(`#${index + 1}`, region.x + 3, y - 3)
   })
   return canvas.toBuffer('image/png')
