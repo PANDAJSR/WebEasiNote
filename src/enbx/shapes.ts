@@ -52,6 +52,8 @@ export interface ShapeElement {
   localPathCoordinates?: boolean
   adjusts?: number[]
   inlineText?: TextLine[]
+  /** 形状内联文本在形状内的垂直对齐（`RichText/VerticalTextAlignment`）。 */
+  inlineTextVerticalAlignment?: 'Top' | 'Center' | 'Bottom'
   borderWidth?: number
   borderColor?: string
   lineType?: string
@@ -231,10 +233,13 @@ export function parseShapeElement(shapeNode: Element): ShapeElement | null {
 
     // 解析内联文本（可选）
     let inlineText: TextLine[] | undefined
+    let inlineTextVerticalAlignment: ShapeElement['inlineTextVerticalAlignment']
     const inlineTextNode = shapeNode.querySelector('InlineText')
     if (inlineTextNode) {
       const richTextNode = inlineTextNode.querySelector('RichText')
       if (richTextNode) {
+        inlineTextVerticalAlignment =
+          (getElementText(richTextNode, 'VerticalTextAlignment') as 'Top' | 'Center' | 'Bottom') || 'Top'
         const textLinesNode = richTextNode.querySelector('TextLines')
         if (textLinesNode) {
           inlineText = []
@@ -339,6 +344,7 @@ export function parseShapeElement(shapeNode: Element): ShapeElement | null {
       adjusts: adjusts.length > 0 ? adjusts : undefined,
       adjustPairs: adjustPairs.length > 0 ? adjustPairs : undefined,
       inlineText,
+      inlineTextVerticalAlignment,
       borderWidth: stroke.width > 0 ? stroke.width : undefined,
       borderColor: stroke.width > 0 ? foregroundColor : undefined,
       lineType: lineType !== 'None' ? lineType : undefined,

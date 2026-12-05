@@ -3,7 +3,8 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { buildFontFamily, getSyntheticBoldLetterSpacingPx } from '../../text/font-utils'
 import { resolveTextMarkers } from '../../text/text-markers'
 import {
-  convertSeewoLineSpacingToFontMultiplier
+  convertSeewoLineSpacingToFontMultiplier,
+  resolveWpfRenderingFontLineSpacing
 } from '../../text/line-spacing'
 
 function buildTextGradient(run: NonNullable<ShapeElement['inlineText']>[number]['textRuns'][number]): string | undefined {
@@ -24,6 +25,7 @@ function buildTextGradient(run: NonNullable<ShapeElement['inlineText']>[number][
 
 export function ShapeInlineText({ element, scale, visualPadding }: { element: ShapeElement; scale: number; visualPadding: number }) {
   const { inlineText, width, height } = element
+  const verticalAlignment = element.inlineTextVerticalAlignment || 'Top'
   const extraHorizontalPadding = 10 * scale
   // 官方 TextBlock 从顶部开始排版溢出内容，Chromium 的居中会上下均分。
   const containerRef = useRef<HTMLDivElement>(null)
@@ -63,6 +65,31 @@ export function ShapeInlineText({ element, scale, visualPadding }: { element: Sh
     const getStrutRun = (line: NonNullable<ShapeElement['inlineText']>[number]) =>
       line.textRuns.reduce((max, run) => (run.fontSize > max.fontSize ? run : max), line.textRuns[0])
 
+    /**
+     * 官方 `AdaptLineSpace` 在 `LineSpacing`（倍率）分支把字形框下移
+     * `0.8 × RenderLineSpace`，Chromium 的 `line-height` 只均分剩余空间。
+     * 形状内联文本整体居中后，浏览器会把字形画得比官方低 `0.3 × RenderLineSpace`，
+     * 这里把整行上移相同距离（不改变行盒占位）。
+     */
+    const getLineOffsetPx = (line: NonNullable<ShapeElement['inlineText']>[number]): number | undefined => {
+      if (line.fixedLineSpacing && line.fixedLineSpacing > 0) return undefined
+      const lineHeightPx = getLineHeightPx(line)
+      if (!lineHeightPx || !line.lineSpacing) return undefined
+      let fontLineHeight = 0
+      for (const run of line.textRuns) {
+        if (!run.text || run.text.replace(/[\r\n]/g, '').length === 0) continue
+        fontLineHeight = Math.max(
+          fontLineHeight,
+          run.fontSize * scale * resolveWpfRenderingFontLineSpacing(run.fontFamily)
+        )
+      }
+      const renderLineSpace = lineHeightPx - fontLineHeight
+      if (renderLineSpace <= 0) return undefined
+      // 官方把字形框下移 0.8 × RenderLineSpace，Chromium 只均分剩余空间，
+      // 因此浏览器比官方高 0.3 × RenderLineSpace，需要整体下移。
+      return 0.3 * renderLineSpace
+    }
+
     return (
       <div
         ref={containerRef}
@@ -75,7 +102,11 @@ export function ShapeInlineText({ element, scale, visualPadding }: { element: Sh
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          justifyContent: contentOverflows ? 'flex-start' : 'center',
+          justifyContent: contentOverflows
+            ? 'flex-start'
+            : verticalAlignment === 'Bottom'
+              ? 'flex-end'
+              : verticalAlignment === 'Center' ? 'center' : 'flex-start',
           padding: 0,
           boxSizing: 'border-box',
         }}
@@ -96,9 +127,9 @@ export function ShapeInlineText({ element, scale, visualPadding }: { element: Sh
                 style={{
                   width: '100%',
                   position: 'relative',
-                  // 形状内联文本的垂直居中由形状高度决定，官方此处未见 0.8/0.2 的额外下移，
-                  // 若再叠加偏移会整体偏低（`1 邓稼先` 第 21 页实测）。
-                  top: undefined,
+                  // 形状内联文本的垂直居中由形状高度决定；LineSpacing 分支按官方
+                  // 0.8/0.2 的字形框位移把整行上移，见 `getLineOffsetPx`。
+                  top: getLineOffsetPx(line),
                   height: forceLineHeight ? lineHeightPx : undefined,
                   paddingLeft: (line.marginLeft || 0) * scale + extraHorizontalPadding,
                   paddingRight: extraHorizontalPadding,
@@ -109,7 +140,8 @@ export function ShapeInlineText({ element, scale, visualPadding }: { element: Sh
                   fontWeight: strutRun?.fontWeight,
                   fontSynthesis: 'style weight',
                   lineHeight: getLineHeight(line),
-                  marginTop: (line.spaceBefore || 0) * scale,
+                  // 官方忽略首段段前距（与 TextElementRenderer 一致）。
+                  marginTop: lineIndex === 0 ? 0 : (line.spaceBefore || 0) * scale,
                   marginBottom: (line.spaceAfter || 0) * scale,
                   direction: line.direction === 'RightToLeft' ? 'rtl' : 'ltr',
                   whiteSpace: 'pre-wrap',
