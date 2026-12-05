@@ -30,6 +30,29 @@ const EMOJI_SEQUENCE = new RegExp(
   `[\\u{1F1E6}-\\u{1F1FF}]{2}|[#*0-9]\\uFE0F?\\u20E3|${EMOJI_CHAR}(?:\\uFE0F|\\uFE0E)?(?:\\u200D${EMOJI_CHAR}(?:\\uFE0F|\\uFE0E)?)*`,
   'gu'
 )
+const FLAG_SEQUENCE = new RegExp('^[\\u{1F1E6}-\\u{1F1FF}]{2}$', 'u')
+
+/**
+ * 官方把区域指示符国旗画成「一个 8×12px 的空心矩形 + 两个国家代码字母」。
+ * 内嵌字体本身只有字母、没有矩形框，这里补一个与字母同色的描边框，位置与
+ * DirectWrite 一致（框底对齐基线，顶部比 x-height 高约 4px）。
+ */
+function FlagBox() {
+  return (
+    <span
+      aria-hidden
+      style={{
+        display: 'inline-block',
+        width: '0.5em',
+        height: '0.75em',
+        border: '1px solid currentColor',
+        boxSizing: 'border-box',
+        marginRight: '0.125em',
+        verticalAlign: 'baseline'
+      }}
+    />
+  )
+}
 
 /** 把文本按 emoji / 非 emoji 切片，emoji 片段套用官方单色字体。 */
 export function renderEmojiText(text: string): ReactNode[] {
@@ -39,8 +62,10 @@ export function renderEmojiText(text: string): ReactNode[] {
   for (const match of text.matchAll(EMOJI_SEQUENCE)) {
     const index = match.index ?? 0
     if (index > last) nodes.push(text.slice(last, index))
+    const isFlag = FLAG_SEQUENCE.test(match[0])
     nodes.push(
       <span key={`emoji-${index}`} style={{ fontFamily: EMOJI_FONT_FAMILY }}>
+        {isFlag && <FlagBox />}
         {match[0].replace(/\uFE0F/gu, '')}
       </span>
     )

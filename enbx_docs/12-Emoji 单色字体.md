@@ -31,7 +31,7 @@ python scripts/extract-emoji-font.py C:/Windows/Fonts/seguiemj.ttf src/text/emoj
 
 ## 已知差异
 
-- **国旗**：DirectWrite 会把两个区域指示符渲染成「小矩形框 + 两个字母」，本方案只画两个字母，宽度略窄（约每簇少 8px）。字体本身没有国旗连字，Chromium 也不会合成矩形框。
+- **国旗**：DirectWrite 会把两个区域指示符渲染成「8×12px 空心矩形框 + 两个字母」。字体本身没有国旗连字，Chromium 也不会合成矩形框，因此在 `renderEmojiText` 里用 `FlagBox` 补一个 `0.5em×0.75em`、`1px` 描边、`currentColor` 的内联框（右间距 `0.125em`，基线对齐）。实测与官方位置相差约 1px。
 - **组合字符**：官方保留分解形式（`e` + U+0301），Chromium 会 NFC 合成 `é`，导致组合字符行出现字距与字形差异。属于排版引擎行为差异。
 - **生僻汉字**：`U+20BB7` 等 CJK 扩展 B 字符由系统回退字体补齐，字形度量与官方不完全一致。
 
