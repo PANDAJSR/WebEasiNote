@@ -108,6 +108,67 @@ export function TopicRenderer({ element, scale, slideWidth, slideHeight }: Topic
 
   const rootBottomY = rootCenterY + rootHeight / 2
 
+  // 根节点的折叠按钮按「有子节点的那一侧」分别渲染。官方在根节点左右两侧
+  // 都挂了子节点时，两侧各有一个折叠按钮（B05 第 6/7/8/9 页）；此前只画了
+  // 右侧一个，左侧分支折叠按钮整体缺失。
+  const rootDirectChildren = renderedNodes.filter(entry => entry.level === 1)
+  const rootHasLeftChildren = rootDirectChildren.some(entry => entry.centerX < rootCenterX)
+  const rootHasRightChildren = rootDirectChildren.some(entry => entry.centerX >= rootCenterX)
+
+  const renderRootToggle = (key: string, left: number, top: number, label: string) => (
+    <button
+      key={key}
+      type='button'
+      onClick={() => toggleNodeExpanded(element.id)}
+      style={{
+        position: 'absolute',
+        left: left * scale,
+        top: top * scale,
+        width: 14 * scale,
+        height: 14 * scale,
+        borderRadius: '50%',
+        // 官方折叠按钮是「蓝灰实心圆 + 白色横杠 + 白色外圈」，不是白底蓝边。
+        border: `${1.5 * scale}px solid #ffffff`,
+        backgroundColor: '#95aad8',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        color: '#ffffff',
+        boxSizing: 'border-box',
+        cursor: 'pointer',
+        pointerEvents: 'auto',
+        zIndex: 20,
+        padding: 0
+      }}
+      aria-label={label}
+    >
+      <span
+        style={{
+          position: 'relative',
+          display: 'block',
+          width: 8 * scale,
+          height: 2 * scale,
+          borderRadius: 1 * scale,
+          backgroundColor: '#ffffff'
+        }}
+      >
+        {!rootExpanded && (
+          <span
+            style={{
+              position: 'absolute',
+              left: (8 * scale - 2 * scale) / 2,
+              top: (2 * scale - 8 * scale) / 2,
+              width: 2 * scale,
+              height: 8 * scale,
+              borderRadius: 1 * scale,
+              backgroundColor: '#ffffff'
+            }}
+          />
+        )}
+      </span>
+    </button>
+  )
+
   return (
     <div
       style={{
@@ -183,65 +244,24 @@ export function TopicRenderer({ element, scale, slideWidth, slideHeight }: Topic
         })}
       </svg>
 
-      {rootHasChildren && (
-        <button
-          type='button'
-          onClick={() => toggleNodeExpanded(element.id)}
-          style={{
-            position: 'absolute',
-            left: (
-              layoutMode === 'vertical'
-                ? rootCenterX - 7
-                : rootCenterX + rootWidth / 2 - 14
-            ) * scale,
-            top: (
-              layoutMode === 'vertical'
-                ? rootBottomY - 14
-                : rootCenterY - 7
-            ) * scale,
-            width: 14 * scale,
-            height: 14 * scale,
-            borderRadius: '50%',
-            border: `${1 * scale}px solid #95aad8`,
-            backgroundColor: '#ffffff',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#95aad8',
-            boxSizing: 'border-box',
-            cursor: 'pointer',
-            pointerEvents: 'auto',
-            zIndex: 20,
-            padding: 0
-          }}
-          aria-label={rootExpanded ? '折叠子节点' : '展开子节点'}
-        >
-          <span
-            style={{
-              position: 'relative',
-              display: 'block',
-              width: 10 * scale,
-              height: 2 * scale,
-              borderRadius: 1 * scale,
-              backgroundColor: '#95aad8'
-            }}
-          >
-            {!rootExpanded && (
-              <span
-                style={{
-                  position: 'absolute',
-                  left: (10 * scale - 2 * scale) / 2,
-                  top: (2 * scale - 10 * scale) / 2,
-                  width: 2 * scale,
-                  height: 10 * scale,
-                  borderRadius: 1 * scale,
-                  backgroundColor: '#95aad8'
-                }}
-              />
+      {rootHasChildren && (layoutMode === 'vertical'
+        ? renderRootToggle('bottom', rootCenterX - 7, rootBottomY - 14, rootExpanded ? '折叠子节点' : '展开子节点')
+        : (
+          <>
+            {rootHasRightChildren && renderRootToggle(
+              'right',
+              rootCenterX + rootWidth / 2 - 14,
+              rootCenterY - 7,
+              rootExpanded ? '折叠子节点' : '展开子节点'
             )}
-          </span>
-        </button>
-      )}
+            {rootHasLeftChildren && renderRootToggle(
+              'left',
+              rootCenterX - rootWidth / 2,
+              rootCenterY - 7,
+              rootExpanded ? '折叠子节点' : '展开子节点'
+            )}
+          </>
+        ))}
 
       <TopicNodeBox
         x={rootCenterX - rootWidth / 2}
@@ -301,12 +321,12 @@ export function TopicRenderer({ element, scale, slideWidth, slideHeight }: Topic
                 width: 14 * scale,
                 height: 14 * scale,
                 borderRadius: '50%',
-                border: `${1 * scale}px solid #95aad8`,
-                backgroundColor: '#ffffff',
+                border: `${1.5 * scale}px solid #ffffff`,
+                backgroundColor: '#95aad8',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: '#95aad8',
+                color: '#ffffff',
                 boxSizing: 'border-box',
                 cursor: 'pointer',
                 pointerEvents: 'auto',
@@ -319,22 +339,22 @@ export function TopicRenderer({ element, scale, slideWidth, slideHeight }: Topic
                 style={{
                   position: 'relative',
                   display: 'block',
-                  width: 10 * scale,
+                  width: 8 * scale,
                   height: 2 * scale,
                   borderRadius: 1 * scale,
-                  backgroundColor: '#95aad8'
+                  backgroundColor: '#ffffff'
                 }}
               >
                 {!entry.expanded && (
                   <span
                     style={{
                       position: 'absolute',
-                      left: (10 * scale - 2 * scale) / 2,
-                      top: (2 * scale - 10 * scale) / 2,
+                      left: (8 * scale - 2 * scale) / 2,
+                      top: (2 * scale - 8 * scale) / 2,
                       width: 2 * scale,
-                      height: 10 * scale,
+                      height: 8 * scale,
                       borderRadius: 1 * scale,
-                      backgroundColor: '#95aad8'
+                      backgroundColor: '#ffffff'
                     }}
                   />
                 )}
