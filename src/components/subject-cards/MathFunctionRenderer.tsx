@@ -18,7 +18,9 @@ export function MathFunctionRenderer({ element, scale, active }: {
   const [offset, setOffset] = useState([0, 0])
   const [mesh, setMesh] = useState(element.showTypes.includes('Mesh'))
   const drag = useRef<number[] | null>(null)
-  const size = Math.max(1, Math.min(element.height - 6, element.width - 184))
+  // 官方以小边（高度）决定正方形绘图区，右侧仅留出约 120px 的表达式栏；
+  // 之前用 width-184 预留过宽，导致网格单位从 10px 缩到 8px、曲线与刻度整体变小。
+  const size = Math.max(1, Math.min(element.height - 6, element.width - 120))
   const ratio = size / Math.max(1, element.visualBounds[2])
   const initial = [(1000 - element.visualBounds[0]) * ratio, (1000 - element.visualBounds[1]) * ratio]
   const origin = [initial[0] + offset[0], initial[1] + offset[1]]
@@ -59,15 +61,18 @@ export function MathFunctionRenderer({ element, scale, active }: {
           d={functionPath(item.fn, size, size, origin, unit)} fill="none" stroke={item.color} strokeWidth={2.8} />)}
       </g>
     </svg>
-    <div style={{ position: 'absolute', left: size + 25, right: 18, top: '40%', display: 'grid' }}>
-      {functions.map((item, index) => <div key={item.id} title={item.fn ? undefined : '暂不支持此表达式'}
-        style={{ padding: '16px 6px', borderBottom: index < functions.length - 1 ? '1px solid #dedede' : undefined }}><ExpressionLabel expression={item.expression} /></div>)}
+    <div style={{ position: 'absolute', left: size + 14, right: 8, top: 0, bottom: 0, display: 'flex',
+      flexDirection: 'column', justifyContent: 'center', gap: 4 }}>
+      {functions.map(item => active
+        ? <div key={item.id} title={item.fn ? undefined : '暂不支持此表达式'}><ExpressionLabel expression={item.expression} /></div>
+        // 官方静态预览不绘制函数表达式，只留下虚线占位框。
+        : <div key={item.id} style={{ width: 15, height: 27, border: '1px dashed #9aa0a6', borderRadius: 2 }} />)}
     </div>
-    <div style={{ position: 'absolute', left: size - 21, bottom: 8, display: 'grid', gap: 1 }}>
-      <button type="button" aria-label="切换网格" aria-pressed={mesh} disabled={!active} onClick={() => setMesh(value => !value)} style={{ ...styles.button, width: 18, height: 18, background: mesh ? '#00c881' : '#ffffff', color: mesh ? '#ffffff' : '#626773' }}>▦</button>
-      <button type="button" aria-label="复位函数图像" disabled={!active} onClick={handleReset} style={{ ...styles.button, width: 18, height: 18 }}>↻</button>
-      <button type="button" aria-label="放大函数图像" disabled={!active} onClick={() => setZoom(value => Math.min(8, value * 1.25))} style={{ ...styles.button, width: 18, height: 18 }}>＋</button>
-      <button type="button" aria-label="缩小函数图像" disabled={!active} onClick={() => setZoom(value => Math.max(.2, value / 1.25))} style={{ ...styles.button, width: 18, height: 18 }}>−</button>
+    <div style={{ position: 'absolute', left: size - 12, bottom: 6, display: 'grid', gap: 1 }}>
+      <button type="button" aria-label="切换网格" aria-pressed={mesh} disabled={!active} onClick={() => setMesh(value => !value)} style={{ ...styles.button, width: 12, height: 12, fontSize: 9, background: mesh ? '#00c881' : '#ffffff', color: mesh ? '#ffffff' : '#626773' }}>▦</button>
+      <button type="button" aria-label="复位函数图像" disabled={!active} onClick={handleReset} style={{ ...styles.button, width: 12, height: 12, fontSize: 9 }}>↻</button>
+      <button type="button" aria-label="放大函数图像" disabled={!active} onClick={() => setZoom(value => Math.min(8, value * 1.25))} style={{ ...styles.button, width: 12, height: 12, fontSize: 9 }}>＋</button>
+      <button type="button" aria-label="缩小函数图像" disabled={!active} onClick={() => setZoom(value => Math.max(.2, value / 1.25))} style={{ ...styles.button, width: 12, height: 12, fontSize: 9 }}>−</button>
     </div>
   </SubjectCardFrame>
 }

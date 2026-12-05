@@ -32,9 +32,10 @@ export const visualHarness = {
     if (Math.abs(slide.width / slide.height - width / height) > 0.01) throw new Error('官方预览与页面宽高比不一致')
     revision++
     // 编辑态展示保存的全部元素，不运行入场动画、互动活动或自动播放。
+    // currentIndex 指向本页，让音频等「当前页才显示」的静态控件与官方预览一致。
     flushSync(() => root.render(<div key={revision} id='visual-slide' style={{ width, height, overflow: 'hidden',
       background: '#fff' }}><SlideRenderer slide={slide} scale={width / slide.width}
-      resourceMap={courseware.resources} isEditMode currentIndex={-1} /></div>))
+      resourceMap={courseware.resources} isEditMode slideIndex={0} currentIndex={0} /></div>))
     await frames()
     await document.fonts.ready
     const images = [...document.querySelectorAll('img')]

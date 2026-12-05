@@ -22,7 +22,8 @@ export function RuledPaperRenderer({ element, scale }: { element: TextElement; s
       position: 'absolute', left: element.x * scale, top: element.y * scale,
       width: element.width * scale, height: element.height * scale,
       overflow: 'hidden',
-      boxShadow: `0 ${10 * scale}px ${24 * scale}px rgba(0, 0, 0, ${0.18 * paper.opacity})`,
+      // 官方练习纸阴影更贴边、更淡：偏移约 3px、模糊约 12px。
+      boxShadow: `0 ${3 * scale}px ${12 * scale}px rgba(0, 0, 0, ${0.1 * paper.opacity})`,
       transform: element.rotation ? `rotate(${element.rotation}deg)` : undefined,
       transformOrigin: 'center center', pointerEvents: 'none'
     }}>
@@ -39,7 +40,7 @@ export function RuledPaperRenderer({ element, scale }: { element: TextElement; s
             )))}
         </svg>
         <foreignObject x="36" y="0" width={Math.max(0, logicalWidth - 72)} height={naturalHeight - 12}>
-          <div style={{ display: 'flex', justifyContent: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', marginTop: 9 }}>
             <div style={{ width: 'max-content', fontFamily: `"${RULED_PAPER_FONT}"`,
               fontSize: 96, lineHeight: '140.3px', whiteSpace: 'pre', color: '#000000' }}>
               {element.textLines.map((line, index) => (
