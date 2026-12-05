@@ -42,7 +42,7 @@ export function MathFunctionRenderer({ element, scale, active }: {
       <g clipPath={`url(#${clip})`}>
         {mesh && [0, 1].map(axis => lines(axis).map(i => {
           const pos = origin[axis] + i * grid[axis]
-          return <path key={`${axis}-${i}`} d={axis ? `M0 ${pos}H${size}` : `M${pos} 0V${size}`} stroke={i % element.tagStep[axis] === 0 ? '#dfdfdf' : '#f6f6f6'} strokeWidth={1.5} />
+          return <path key={`${axis}-${i}`} d={axis ? `M0 ${pos}H${size}` : `M${pos} 0V${size}`} stroke={i % element.tagStep[axis] === 0 ? '#dfdfdf' : '#f6f6f6'} strokeWidth={i % element.tagStep[axis] === 0 ? 2 : 1} shapeRendering='crispEdges' />
         }))}
         {element.showTypes.includes('CoordinateAxes') && <g stroke="#464646" fill="#464646" strokeWidth={1}>
           <path d={`M0 ${origin[1]}H${size}M${origin[0]} 0V${size}`} fill="none" />
