@@ -22,7 +22,7 @@ function PinyinSyllable({ info, active, resourceMap, sentence, initiallyExpanded
     flex: sentence ? '1 1 0' : undefined }}>
     <div style={{ minWidth: sentence ? 0 : 162, width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative' }}>
       <div style={{ height: 134, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: sentence ? '0 8px' : '0 36px' }}>
-        <span style={{ fontFamily: pinyinFont, fontSize: 72, lineHeight: '110px', marginTop: -18, letterSpacing: -2, whiteSpace: 'nowrap' }}>{selected}</span>
+        <span style={{ fontFamily: pinyinFont, fontSize: 72, lineHeight: '110px', marginTop: -18, letterSpacing: -1, whiteSpace: 'nowrap', color: '#000' }}>{selected}</span>
         <span style={{ position: 'absolute', right: 0, opacity: .85 }}>
           <PronounceButton source={findPronounceSource(info.pronounceList, selected)} resourceMap={resourceMap}
             active={active} label={`播放 ${selected} 发音`} />
