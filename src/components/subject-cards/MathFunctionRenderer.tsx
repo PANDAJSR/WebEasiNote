@@ -63,9 +63,9 @@ export function MathFunctionRenderer({ element, scale, active }: {
           {[0, 1].map(axis => lines(axis).filter(i => i !== 0 && i % element.tagStep[axis] === 0).map(i => {
             const pos = origin[axis] + i * grid[axis]
             const value = i / element.tagStep[axis] * element.tagValueStep[axis] * element.tagScale * (axis ? -1 : 1)
-            return <text key={`${axis}-${i}`} x={axis ? origin[0] - 5 : pos} y={axis ? pos + 4 : origin[1] + 16} textAnchor={axis ? 'end' : 'middle'}>{Number(value.toPrecision(6))}</text>
+            return <text key={`${axis}-${i}`} x={axis ? origin[0] - 1 : pos} y={axis ? pos + 4 : origin[1] + 14} textAnchor={axis ? 'end' : 'middle'}>{Number(value.toPrecision(6))}</text>
           }))}
-          <text x={origin[0] - 5} y={origin[1] + 16} textAnchor="end">0</text>
+          <text x={origin[0] - 1} y={origin[1] + 14} textAnchor="end">0</text>
         </g>}
         {functions.map(item => item.fn && <path key={item.id} data-function={item.expression}
           d={functionPath(item.fn, size, size, origin, unit)} fill="none" stroke={item.color} strokeWidth={2.8} />)}
