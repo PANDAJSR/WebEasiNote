@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import type { TableElement, TextLine, TextRun } from '../types'
 import { buildFontFamily, getSyntheticBoldLetterSpacingPx } from '../text/font-utils'
-import { convertSeewoLineSpacingToFontMultiplier } from '../text/line-spacing'
+import { convertSeewoLineSpacingToFontMultiplier, resolveWpfRenderingFontLineSpacing } from '../text/line-spacing'
 import { sliceLineRunsByLineProperties } from './slide-renderer/text-layout-utils'
 import { buildTextGradient, getShadowStyle, getTextStrokeStyle } from './slide-renderer/text-style-utils'
 
@@ -147,6 +147,16 @@ function renderCellContent(
         if (lineHeightPx !== null) {
           lineBoxStyle.height = lineHeightPx
           lineBoxStyle.lineHeight = `${lineHeightPx}px`
+          // 与文本框一致：官方把字形框下移 0.8 × RenderLineSpace，Chromium 只均分，
+          // 因此字形整体比官方高 0.3 × RenderLineSpace，需要下移（不改行盒占位）。
+          const maxFontLineHeight = maxRun
+            ? maxRun.fontSize * scale * resolveWpfRenderingFontLineSpacing(maxRun.fontFamily)
+            : 0
+          const renderLineSpace = lineHeightPx - maxFontLineHeight
+          if (renderLineSpace > 0) {
+            lineBoxStyle.position = 'relative'
+            lineBoxStyle.top = 0.3 * renderLineSpace
+          }
         } else {
           lineBoxStyle.lineHeight = '1.2'
         }
