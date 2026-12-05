@@ -1,8 +1,9 @@
 import { useState } from 'react'
+import type { CSSProperties } from 'react'
 import type { ClassicalWorkElement } from '../../types'
 import { SubjectCardFrame } from './SubjectCardFrame'
 import { SavedSubjectText } from './SavedSubjectText'
-import { brand, subjectStyles as styles } from './styles'
+import { subjectStyles as styles } from './styles'
 
 export function ClassicalWorkRenderer({ element, scale, active }: {
   element: ClassicalWorkElement; scale: number; active: boolean
@@ -35,8 +36,12 @@ export function ClassicalWorkRenderer({ element, scale, active }: {
       {['原文', '翻译'].map((label, index) => <button type="button" key={label} role="tab" aria-selected={translation === !!index}
         disabled={!active} onClick={() => setTranslation(!!index)} style={{ ...styles.flat, display: 'block', writingMode: 'vertical-rl',
           width: 32, height: translation === !!index ? 80 : 70, padding: '12px 8px', fontSize: 16,
-          background: translation === !!index ? brand : '#ffffffcc', color: translation === !!index ? '#ffffff' : '#626773',
-          boxShadow: '0 0 4px #00000022', borderRadius: '5px 0 0 5px' }}>{label}</button>)}
+          // 官方页签是布带造型：右侧贴边，左侧上下各内收 11px，且绿色比品牌色更暖（#46C879）。
+          background: translation === !!index ? '#46c879' : '#ffffffcc',
+          color: translation === !!index ? '#ffffff' : '#626773',
+          clipPath: translation === !!index ? 'polygon(0 11px, 100% 0, 100% 100%, 0 calc(100% - 11px))' : undefined,
+          filter: translation === !!index ? 'drop-shadow(0 0 3px #00000029)' : 'drop-shadow(0 0 3px #0000001f)',
+          borderRadius: 0 } as CSSProperties}>{label}</button>)}
     </div>
   </SubjectCardFrame>
 }
