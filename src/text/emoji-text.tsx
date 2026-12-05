@@ -54,6 +54,36 @@ function FlagBox() {
   )
 }
 
+/**
+ * 官方 WPF 不把「基字母 + 组合附加符」合成预组合字形，而是把附加符当成独立的
+ * 间距字形画在基字母右上（实测 B08 第 6 页组合行：官方 72 个组合簇宽 771px，
+ * 每个附加符约多占 1.45px；Chromium 会把 é/ä/ñ 合成单字形，整行只有 665px）。
+ * 这里把组合符包成 `inline-block` 宽度约 `0.09em` 的独立盒子，打破 shaping 并
+ * 补上官方的前进宽度。
+ */
+const COMBINING_MARK = /[\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]/u
+
+/** 渲染一段文本：组合符按官方拆开，其余按 emoji / 非 emoji 切片。 */
+export function renderInlineText(text: string): ReactNode[] {
+  const nodes: ReactNode[] = []
+  let buffer = ''
+  let key = 0
+  for (const ch of text) {
+    if (COMBINING_MARK.test(ch)) {
+      if (buffer) { nodes.push(...renderEmojiText(buffer)); buffer = '' }
+      nodes.push(
+        <span key={`mark-${key++}`} style={{ display: 'inline-block', width: '0.09em', transform: 'translateX(var(--enbx-mark-shift, 0.18em))' }}>
+          {ch}
+        </span>
+      )
+    } else {
+      buffer += ch
+    }
+  }
+  if (buffer) nodes.push(...renderEmojiText(buffer))
+  return nodes
+}
+
 /** 把文本按 emoji / 非 emoji 切片，emoji 片段套用官方单色字体。 */
 export function renderEmojiText(text: string): ReactNode[] {
   ensureEmojiFont()

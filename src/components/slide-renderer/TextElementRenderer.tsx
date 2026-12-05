@@ -15,7 +15,7 @@ import { resolveTextMarkers } from '../../text/text-markers'
 import { TextMarkerSpan } from './TextMarkerSpan'
 import { measureRunWidth, sliceLineRunsByLineProperties } from './text-layout-utils'
 import { RuledPaperRenderer } from './RuledPaperRenderer'
-import { renderEmojiText } from '../../text/emoji-text'
+import { renderInlineText } from '../../text/emoji-text'
 
 /**
  * 官方把上/下标整段 run 缩到 FontSize 的一半（实测 B02：30px → 15px，
@@ -376,7 +376,7 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
                           wordBreak: enableAutoWrap ? 'inherit' : 'keep-all'
                         }}
                       >
-                        {renderEmojiText(run.text)}
+                        {renderInlineText(run.text)}
                       </span>
                       )
                     })}
