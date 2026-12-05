@@ -240,6 +240,7 @@ interface ParsedTitleStyle {
   fontSize: number
   textColor: string
   textAlignment: 'Left' | 'Center' | 'Right'
+  sizeToContent: 'Manual' | 'Height' | 'WidthAndHeight'
 }
 
 export function parseTitleStyle(titleNode: Element | null): ParsedTitleStyle {
@@ -250,9 +251,16 @@ export function parseTitleStyle(titleNode: Element | null): ParsedTitleStyle {
       fontFamily: 'Arial',
       fontSize: 24,
       textColor: '#000000',
-      textAlignment: 'Center'
+      textAlignment: 'Center',
+      sizeToContent: 'Manual'
     }
   }
+
+  const sizeToContentRaw = getDirectChildText(titleNode, 'SizeToContent') || 'Manual'
+  const sizeToContent: ParsedTitleStyle['sizeToContent'] =
+    sizeToContentRaw === 'WidthAndHeight' || sizeToContentRaw === 'Height'
+      ? sizeToContentRaw
+      : 'Manual'
 
   const text =
     getDirectChildText(titleNode, 'Text')
@@ -338,6 +346,7 @@ export function parseTitleStyle(titleNode: Element | null): ParsedTitleStyle {
     fontFamily: primaryRun.fontFamily,
     fontSize: primaryRun.fontSize,
     textColor: primaryRun.color,
-    textAlignment: normalizedTextAlignment
+    textAlignment: normalizedTextAlignment,
+    sizeToContent
   }
 }

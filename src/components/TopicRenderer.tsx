@@ -27,7 +27,8 @@ export function TopicRenderer({ element, scale, slideWidth, slideHeight }: Topic
     element.textLines,
     element.title,
     element.fontSize,
-    true
+    true,
+    element.sizeToContent
   )
   const rootWidth = rootVisualSize.width
   const rootHeight = rootVisualSize.height
@@ -103,7 +104,7 @@ export function TopicRenderer({ element, scale, slideWidth, slideHeight }: Topic
             }
             fill='none'
             stroke={element.branchColor}
-            strokeWidth={(entry.level === 1 ? 6 : 4) * scale}
+            strokeWidth={(entry.level === 1 ? 4 : 3) * scale}
             strokeLinecap='round'
             strokeLinejoin='round'
           />
@@ -153,26 +154,23 @@ export function TopicRenderer({ element, scale, slideWidth, slideHeight }: Topic
             position: 'absolute',
             left: (
               layoutMode === 'vertical'
-                ? rootCenterX - 14
+                ? rootCenterX - 7
                 : rootCenterX + rootWidth / 2 - 14
             ) * scale,
             top: (
               layoutMode === 'vertical'
                 ? rootBottomY - 14
-                : rootCenterY - 14
+                : rootCenterY - 7
             ) * scale,
-            width: 28 * scale,
-            height: 28 * scale,
+            width: 14 * scale,
+            height: 14 * scale,
             borderRadius: '50%',
-            border: `${2 * scale}px solid #95aad8`,
-            backgroundColor: '#f5f9ff',
+            border: `${1 * scale}px solid #95aad8`,
+            backgroundColor: '#ffffff',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             color: '#95aad8',
-            fontSize: 20 * scale,
-            lineHeight: 1,
-            fontWeight: 700,
             boxSizing: 'border-box',
             cursor: 'pointer',
             pointerEvents: 'auto',
@@ -181,7 +179,15 @@ export function TopicRenderer({ element, scale, slideWidth, slideHeight }: Topic
           }}
           aria-label={rootExpanded ? '折叠子节点' : '展开子节点'}
         >
-          {rootExpanded ? '-' : '+'}
+          <span
+            style={{
+              display: 'block',
+              width: 10 * scale,
+              height: 2 * scale,
+              borderRadius: 1 * scale,
+              backgroundColor: '#95aad8'
+            }}
+          />
         </button>
       )}
 
@@ -218,6 +224,7 @@ export function TopicRenderer({ element, scale, slideWidth, slideHeight }: Topic
             fontFamily={entry.node.fontFamily}
             fontSize={entry.node.fontSize}
             scale={scale}
+            level={entry.level}
           />
           {entry.hasChildren && (
             <button
@@ -227,26 +234,25 @@ export function TopicRenderer({ element, scale, slideWidth, slideHeight }: Topic
                 position: 'absolute',
                 left: (
                   layoutMode === 'vertical'
-                    ? entry.centerX - 12
-                    : entry.centerX + entry.width / 2 - 12
+                    ? entry.centerX - 7
+                    : (entry.centerX >= entry.parentCenterX
+                      ? entry.centerX + entry.width / 2 - 14
+                      : entry.centerX - entry.width / 2)
                 ) * scale,
                 top: (
                   layoutMode === 'vertical'
-                    ? entry.centerY + entry.height / 2 - 12
-                    : entry.centerY - 12
+                    ? entry.centerY + entry.height / 2 - 14
+                    : entry.centerY - 7
                 ) * scale,
-                width: 24 * scale,
-                height: 24 * scale,
+                width: 14 * scale,
+                height: 14 * scale,
                 borderRadius: '50%',
-                border: `${1.6 * scale}px solid #95aad8`,
-                backgroundColor: '#f5f9ff',
+                border: `${1 * scale}px solid #95aad8`,
+                backgroundColor: '#ffffff',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 color: '#95aad8',
-                fontSize: 16 * scale,
-                lineHeight: 1,
-                fontWeight: 700,
                 boxSizing: 'border-box',
                 cursor: 'pointer',
                 pointerEvents: 'auto',
@@ -255,7 +261,30 @@ export function TopicRenderer({ element, scale, slideWidth, slideHeight }: Topic
               }}
               aria-label={entry.expanded ? '折叠子节点' : '展开子节点'}
             >
-              {entry.expanded ? '-' : '+'}
+              <span
+                style={{
+                  position: 'relative',
+                  display: 'block',
+                  width: 10 * scale,
+                  height: 2 * scale,
+                  borderRadius: 1 * scale,
+                  backgroundColor: '#95aad8'
+                }}
+              >
+                {!entry.expanded && (
+                  <span
+                    style={{
+                      position: 'absolute',
+                      left: (10 * scale - 2 * scale) / 2,
+                      top: (2 * scale - 10 * scale) / 2,
+                      width: 2 * scale,
+                      height: 10 * scale,
+                      borderRadius: 1 * scale,
+                      backgroundColor: '#95aad8'
+                    }}
+                  />
+                )}
+              </span>
             </button>
           )}
         </div>

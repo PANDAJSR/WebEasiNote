@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
-import { convertSeewoLineSpacingToMultiplier } from '../../text/line-spacing'
+import { buildFontFamily } from '../../text/font-utils'
+import { convertSeewoLineSpacingToFontMultiplier, convertSeewoLineSpacingToMultiplier } from '../../text/line-spacing'
 import type { TextLine } from '../../types'
 
 const TOPIC_TEXT_LINE_HEIGHT = 1.1
@@ -16,16 +17,49 @@ function estimateSingleLineTextWidth(text: string, fontSize: number): number {
   return Math.max(0, widthEm * fontSize)
 }
 
+let measureCanvas: HTMLCanvasElement | null = null
+
+/**
+ * 用浏览器实测文本宽度（与节点实际渲染字体一致）。纯文本按 0.56em/1em 的
+ * 估算对中文够用，但对 Times New Roman 等西文字体明显偏宽，会让 `Unit 1`
+ * 这类英文思维导图节点被撑大。
+ */
+function measureRunTextWidth(
+  run: TextLine['textRuns'][number],
+  fallbackFontSize: number
+): number {
+  const text = run.text.replace(/[\r\n]/g, '')
+  const fontSize = run.fontSize || fallbackFontSize
+  if (!text) return 0
+  if (typeof document === 'undefined') {
+    return estimateSingleLineTextWidth(text, fontSize)
+  }
+  measureCanvas ||= document.createElement('canvas')
+  const ctx = measureCanvas.getContext('2d')
+  if (!ctx) return estimateSingleLineTextWidth(text, fontSize)
+  ctx.font = `${run.fontStyle || 'normal'} ${run.fontWeight || 'normal'} ${fontSize}px ${buildFontFamily(run.fontFamily) || 'sans-serif'}`
+  return ctx.measureText(text).width
+}
+
+function getLineStrutRun(line: TextLine, fallbackFontSize: number) {
+  const maxRun = line.textRuns.reduce(
+    (max, run) => (run.fontSize > max.fontSize ? run : max),
+    line.textRuns[0]
+  )
+  return { maxRun, fontSize: maxRun?.fontSize || fallbackFontSize }
+}
+
 function estimateLineHeight(line: TextLine, fallbackFontSize: number): number {
-  const maxRunFontSize = Math.max(...line.textRuns.map(run => run.fontSize), fallbackFontSize)
-  if (line.fixedLineSpacing && line.fixedLineSpacing > 0) {
-    return line.fixedLineSpacing
+  if (Number.isFinite(line.fixedLineSpacing) && (line.fixedLineSpacing as number) > 0) {
+    return line.fixedLineSpacing as number
   }
-  const multiplier = convertSeewoLineSpacingToMultiplier(line.lineSpacing)
-  if (multiplier) {
-    return maxRunFontSize * multiplier
-  }
-  return maxRunFontSize * TOPIC_TEXT_LINE_HEIGHT
+  const { maxRun, fontSize } = getLineStrutRun(line, fallbackFontSize)
+  const multiplier = convertSeewoLineSpacingToFontMultiplier(line.lineSpacing, {
+    fontFamily: maxRun?.fontFamily,
+    fontWeight: maxRun?.fontWeight,
+    fontStyle: maxRun?.fontStyle
+  })
+  return multiplier ? fontSize * multiplier : fontSize * TOPIC_TEXT_LINE_HEIGHT
 }
 
 export function estimateTextBlockSize(
@@ -48,7 +82,7 @@ export function estimateTextBlockSize(
   const lineWidths = textLines.map(line => {
     if (line.textRuns.length === 0) return 0
     return line.textRuns.reduce(
-      (sum, run) => sum + estimateSingleLineTextWidth(run.text.replace(/[\r\n]/g, ''), run.fontSize || fallbackFontSize),
+      (sum, run) => sum + measureRunTextWidth(run, fallbackFontSize),
       0
     )
   })
@@ -78,8 +112,8 @@ export function toCircleNumber(value: number): string {
 }
 
 export function getLineHeight(line: TextLine, scale: number): string {
-  if (line.fixedLineSpacing && line.fixedLineSpacing > 0) {
-    return `${line.fixedLineSpacing * scale}px`
+  if (Number.isFinite(line.fixedLineSpacing) && (line.fixedLineSpacing as number) > 0) {
+    return `${(line.fixedLineSpacing as number) * scale}px`
   }
   const multiplier = convertSeewoLineSpacingToMultiplier(line.lineSpacing)
   if (multiplier) {

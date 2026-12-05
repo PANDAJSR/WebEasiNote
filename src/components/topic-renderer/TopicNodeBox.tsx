@@ -9,6 +9,11 @@ import {
   getShadowStyle,
   getTextStrokeStyle
 } from './text-style-utils'
+import {
+  CHILD_NODE_EXTRA_WIDTH,
+  FIRST_LEVEL_NODE_EXTRA_WIDTH,
+  ROOT_NODE_EXTRA_WIDTH
+} from './layout'
 
 interface TopicNodeBoxProps {
   x: number
@@ -25,6 +30,7 @@ interface TopicNodeBoxProps {
   fontSize: number
   scale: number
   isRoot?: boolean
+  level?: number
 }
 
 export function TopicNodeBox({
@@ -41,7 +47,8 @@ export function TopicNodeBox({
   fontFamily,
   fontSize,
   scale,
-  isRoot = false
+  isRoot = false,
+  level = 1
 }: TopicNodeBoxProps) {
   const resolvedLines = textLines.length > 0
     ? textLines
@@ -111,6 +118,7 @@ export function TopicNodeBox({
               marginTop: (line.spaceBefore || 0) * scale,
               marginBottom: (line.spaceAfter || 0) * scale,
               direction: line.direction === 'RightToLeft' ? 'rtl' : 'ltr',
+              whiteSpace: 'pre',
               textIndent: line.indentType === 'FirstLine' && (line.indent || 0) !== 0
                 ? `${(line.indent || 0) * scale}px`
                 : undefined
@@ -165,8 +173,7 @@ export function TopicNodeBox({
                       textShadow: getShadowStyle(run, scale),
                       WebkitTextStrokeWidth: textStrokeStyle.WebkitTextStrokeWidth,
                       WebkitTextStrokeColor: textStrokeStyle.WebkitTextStrokeColor,
-                      whiteSpace: 'pre-wrap',
-                      wordBreak: 'break-word'
+                      whiteSpace: 'pre'
                     }}
                   >
                     {run.text}
@@ -184,8 +191,7 @@ export function TopicNodeBox({
                     opacity: firstRun?.opacity ?? 1,
                     textDecoration: firstRun?.decoration === 'Underline' ? 'underline' : 'none',
                     textShadow: firstRun ? getShadowStyle(firstRun, scale) : undefined,
-                    whiteSpace: 'pre-wrap',
-                    wordBreak: 'break-word'
+                    whiteSpace: 'pre'
                   }}
                 >
                   {'\u00A0'}
@@ -223,7 +229,12 @@ export function TopicNodeBox({
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'center',
-          padding: isRoot ? 0 : `0 ${9 * scale}px 0 ${23 * scale}px`,
+          // 官方节点外框在文本两侧留对称内边距：根节点 (55-2)/2，
+          // 一级节点 (34-2)/2，更深层 (37-2)/2（`extra` 已包含 1px 边框）。
+          // 文本因此天然居中；多行文本仍按各自 `TextAlignment` 对齐。
+          padding: isRoot
+            ? `0 ${((ROOT_NODE_EXTRA_WIDTH - 2) / 2) * scale}px`
+            : `0 ${(((level <= 1 ? FIRST_LEVEL_NODE_EXTRA_WIDTH : CHILD_NODE_EXTRA_WIDTH) - 2) / 2) * scale}px`,
           pointerEvents: 'none',
           overflow: 'visible'
         }}

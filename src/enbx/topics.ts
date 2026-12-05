@@ -52,6 +52,7 @@ function parseTopicNode(nodeElement: Element, fallbackFill: string, fallbackStro
     title: title.text,
     textLines: title.textLines,
     textAlignment: title.textAlignment,
+    sizeToContent: title.sizeToContent,
     location,
     contentWidth: width,
     contentHeight: height,
@@ -89,10 +90,13 @@ export function parseTopicElement(topicNode: Element): TopicElement | null {
     const rootStyle = parseNodeStyle(topicNode, '#dce8ff', '#86a7dc')
 
     const branchColorRaw =
-      getDirectChildElement(topicNode, 'Skin')?.querySelector('TreeStroke > ColorBrush')?.textContent
-      || getDirectChildElement(topicNode, 'SkinInfo')?.querySelector('TreeStroke > ColorBrush')?.textContent
+      getDirectChildElement(topicNode, 'Skin')?.querySelector('FirstLevelBranchFill > ColorBrush')?.textContent
+      || getDirectChildElement(topicNode, 'SkinInfo')?.querySelector('FirstLevelBranchFill > ColorBrush')?.textContent
       || getDirectChildElement(topicNode, 'Skin')?.querySelector('HighLevelBranchFill > ColorBrush')?.textContent
-      || '#ff6c8fda'
+      || getDirectChildElement(topicNode, 'SkinInfo')?.querySelector('HighLevelBranchFill > ColorBrush')?.textContent
+      || getDirectChildElement(topicNode, 'Skin')?.querySelector('TreeStroke > ColorBrush')?.textContent
+      || getDirectChildElement(topicNode, 'SkinInfo')?.querySelector('TreeStroke > ColorBrush')?.textContent
+      || '#ff95aad8'
 
     const childrenContainer = getDirectChildElement(topicNode, 'Children')
     const children = childrenContainer
@@ -143,6 +147,7 @@ export function parseTopicElement(topicNode: Element): TopicElement | null {
       title: rootTitle.text,
       textLines: rootTitle.textLines,
       textAlignment: rootTitle.textAlignment,
+      sizeToContent: rootTitle.sizeToContent,
       contentWidth,
       contentHeight,
       fillColor: rootStyle.fillColor,

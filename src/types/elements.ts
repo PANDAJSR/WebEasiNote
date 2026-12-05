@@ -224,6 +224,8 @@ export interface TopicNode {
   title: string
   textLines: TextLine[]
   textAlignment: 'Left' | 'Center' | 'Right'
+  /** `Title/SizeToContent`：WidthAndHeight 表示节点外框随文本自动伸缩（缓存值可能过期）。 */
+  sizeToContent?: 'Manual' | 'Height' | 'WidthAndHeight'
   location: {
     x: number
     y: number
@@ -253,6 +255,8 @@ export interface TopicElement {
   title: string
   textLines: TextLine[]
   textAlignment: 'Left' | 'Center' | 'Right'
+  /** `Title/SizeToContent`：WidthAndHeight 表示外框随文本自动伸缩。 */
+  sizeToContent?: 'Manual' | 'Height' | 'WidthAndHeight'
   contentWidth: number
   contentHeight: number
   fillColor: string
