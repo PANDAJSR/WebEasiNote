@@ -1,4 +1,5 @@
 import { resolveSeewoFallbackFontName } from './font-fallback'
+import { SCRIPT_FALLBACK_FONT_FAMILY, ensureScriptFallbackFont } from './script-fallback'
 
 const GENERIC_FAMILIES = new Set([
   'serif',
@@ -165,7 +166,12 @@ export function buildFontFamily(fontFamily?: string): string | undefined {
     name,
     ...(fontAliasMap[name] || [])
   ])
-  const families = [...candidates, ...fallbackFamilies, 'sans-serif']
+  // 官方 WPF 对「首选字体缺字」的阿拉伯文/希伯来文走全局界面字体，实测与 Tahoma
+  // 前进宽度完全一致（B08 第 6 页 RTL 行 16px 官方 579px = Tahoma 579px）。浏览器
+  // 默认落到 sans-serif→Arial，字宽偏窄且字形不同。这里用一个限定 unicode-range 的
+  // @font-face 把 RTL 文字映射到 Tahoma，其它字符（如下标数字）仍走原来的回退。
+  ensureScriptFallbackFont()
+  const families = [...candidates, ...fallbackFamilies, SCRIPT_FALLBACK_FONT_FAMILY, 'sans-serif']
   const uniqueFamilies = Array.from(new Set(families))
 
   return uniqueFamilies
