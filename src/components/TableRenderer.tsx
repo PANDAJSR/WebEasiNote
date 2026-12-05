@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { TableElement, TextLine, TextRun } from '../types'
-import { buildFontFamily } from '../text/font-utils'
+import { buildFontFamily, getSyntheticBoldLetterSpacingPx } from '../text/font-utils'
 import { convertSeewoLineSpacingToFontMultiplier } from '../text/line-spacing'
 import { sliceLineRunsByLineProperties } from './slide-renderer/text-layout-utils'
 import { buildTextGradient, getShadowStyle, getTextStrokeStyle } from './slide-renderer/text-style-utils'
@@ -180,6 +180,7 @@ function renderCellContent(
                         fontSize: run.fontSize * scale,
                         fontStyle: run.fontStyle,
                         fontWeight: run.fontWeight,
+                        letterSpacing: getSyntheticBoldLetterSpacingPx(run.fontFamily, run.fontWeight, run.fontSize * scale),
                         color: gradient ? 'transparent' : getRunColor(run),
                         backgroundImage: gradient,
                         backgroundClip: gradient ? 'text' : undefined,

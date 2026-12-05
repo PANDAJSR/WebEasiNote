@@ -1,6 +1,6 @@
 import type { ShapeElement } from '../../enbx/shapes'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { buildFontFamily } from '../../text/font-utils'
+import { buildFontFamily, getSyntheticBoldLetterSpacingPx } from '../../text/font-utils'
 import { resolveTextMarkers } from '../../text/text-markers'
 import {
   convertSeewoLineSpacingToFontMultiplier
@@ -163,6 +163,7 @@ export function ShapeInlineText({ element, scale, visualPadding }: { element: Sh
                             fontStyle: run.fontStyle,
                             fontWeight: run.fontWeight,
                             fontSynthesis: 'style weight',
+                            letterSpacing: getSyntheticBoldLetterSpacingPx(run.fontFamily, run.fontWeight, run.fontSize * scale),
                             color: gradient ? 'transparent' : run.color,
                             backgroundImage: gradient,
                             backgroundClip: gradient ? 'text' : undefined,
@@ -189,6 +190,7 @@ export function ShapeInlineText({ element, scale, visualPadding }: { element: Sh
                         fontStyle: firstRun?.fontStyle || 'normal',
                         fontWeight: firstRun?.fontWeight || 'normal',
                         fontSynthesis: 'style weight',
+                        letterSpacing: getSyntheticBoldLetterSpacingPx(firstRun?.fontFamily, firstRun?.fontWeight, (firstRun?.fontSize || 16) * scale),
                         color: firstRun?.color || '#000000',
                         opacity: firstRun?.opacity ?? 1,
                         textDecoration: firstRun?.decoration === 'Underline' ? 'underline' : 'none',

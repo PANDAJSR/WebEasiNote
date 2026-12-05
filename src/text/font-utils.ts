@@ -174,6 +174,66 @@ export function buildFontFamily(fontFamily?: string): string | undefined {
 }
 
 /**
+ * 解析「实际会用于排版」的字体名：取第一个本机可用的候选字体；全部缺失时按官方
+ * 回退链继续找。用于判断官方在该字体上会走真实粗体还是合成粗体。
+ */
+export function resolveEffectiveFontName(fontFamily?: string): string {
+  const candidates = resolveFontCandidates(fontFamily)
+  for (const candidate of candidates) {
+    if (isFontAvailable(candidate)) return normalizeFontName(candidate)
+  }
+  for (const fallback of officialFallbackNames(fontFamily)) {
+    for (const candidate of resolveFontCandidates(fallback)) {
+      if (isFontAvailable(candidate)) return normalizeFontName(candidate)
+    }
+  }
+  return normalizeFontName(candidates[0] || '')
+}
+
+/**
+ * 官方用 WPF 渲染粗体：字体没有真实粗体字面时会做「合成粗体」，并把每个字形的
+ * 前进宽度增加约 1.95%。Chromium 对 SimHei/KaiTi 等字体只把笔画加粗、前进宽度
+ * 保持不变，于是换行位置和整行宽度会比官方窄约 2%（`1 邓稼先` 的黑体/楷体正文）。
+ * 这里对官方会做合成粗体的字体补一个等量字距，让前进宽度与官方一致。
+ *
+ * 注意不能直接从 `buildFontFamily` 结果判断：例如「微软雅黑」的官方回退链里也有
+ * 「黑体」，要按实际可用字体判断，否则会给有真实粗体的微软雅黑误补字距。
+ */
+const SYNTHETIC_BOLD_FAMILIES = new Set([
+  '黑体', 'simhei',
+  '楷体', 'kaiti',
+  '仿宋', 'fangsong',
+  '隶书', 'lisu',
+  '幼圆', 'youyuan',
+  '华文楷体', 'stkaiti', '华文宋体', 'stsong', '华文细黑', 'stxihei',
+  '华文琥珀', 'sthupo', '华文行楷', 'stxingkai', '华文新魏', 'stxinwei',
+  '华文中宋', 'stzhongsong', '华文隶书', 'stliti', '华文彩云', 'stcaiyun',
+  '方正舒体', 'fzshuti', '方正姚体', 'fzyaoti', '标楷体', 'dfkai-sb'
+])
+const SYNTHETIC_BOLD_ADVANCE_RATIO = 0.0195
+
+function isBoldWeight(fontWeight?: string): boolean {
+  if (!fontWeight) return false
+  const value = fontWeight.trim().toLowerCase()
+  if (value === 'bold' || value === 'bolder') return true
+  const numeric = Number(value)
+  return Number.isFinite(numeric) && numeric >= 600
+}
+
+/**
+ * 返回为匹配官方合成粗体前进宽度所需的额外字距（px）。不需要修正时返回 undefined。
+ */
+export function getSyntheticBoldLetterSpacingPx(
+  fontFamily: string | undefined,
+  fontWeight: string | undefined,
+  fontSizePx: number
+): number | undefined {
+  if (!isBoldWeight(fontWeight)) return undefined
+  if (!SYNTHETIC_BOLD_FAMILIES.has(resolveEffectiveFontName(fontFamily))) return undefined
+  return SYNTHETIC_BOLD_ADVANCE_RATIO * fontSizePx
+}
+
+/**
  * 希沃导出的 FontSize 在 Web 端并不直接等价于 CSS 像素。
  * 不同平台字体回退链会带来字面尺寸差异，这里使用经验系数做统一校准。
  */

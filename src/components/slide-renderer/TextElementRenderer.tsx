@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { TextElement } from '../../enbx/parser'
-import { buildFontFamily } from '../../text/font-utils'
+import { buildFontFamily, getSyntheticBoldLetterSpacingPx } from '../../text/font-utils'
 import {
   convertSeewoLineSpacingToFontMultiplier,
   resolveWpfRenderingFontLineSpacing
@@ -32,9 +32,15 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
   const enableAutoWrap = !element.ruledPaper && element.arrangingType !== 'Vertical'
   const markers = resolveTextMarkers(textLines)
   const textOuterPadding = 10 * scale
-  // Manual 文本框（Text 元素）四周统一 10px 内边距，首段之前的段前距由官方忽略。
+  // Manual 文本框（Text 元素）的顶部内边距分两档：PPTX 导入课件会写死
+  // FixedLineSpacing（固定行距），官方这类文本框整体再向下多留 10px；原生课件的
+  // LineSpacing 倍率文本框没有这 10px。Height 自适应文本框两档都没有。
+  const hasFixedLineSpacing = Boolean(textLines[0]?.fixedLineSpacing && textLines[0].fixedLineSpacing > 0)
   const textVerticalPadding = 10 * scale
   const textTopPadding = textVerticalPadding
+    + (element.sizeToContent === 'Manual' && element.verticalTextAlignment === 'Top' && hasFixedLineSpacing
+      ? 10 * scale
+      : 0)
   const mainHeight = height * scale
   const baseWidth = (width + 2) * scale
   const containerPadding = textVerticalPadding
@@ -308,6 +314,11 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
                           fontStyle: run.fontStyle,
                           fontWeight: run.fontWeight,
                           fontSynthesis: 'style weight',
+                          letterSpacing: getSyntheticBoldLetterSpacingPx(
+                            run.fontFamily,
+                            run.fontWeight,
+                            (run.variants === 'Subscript' || run.variants === 'Superscript' ? run.fontSize * 0.7 : run.fontSize) * scale
+                          ),
                           color: buildTextGradient(run) ? 'transparent' : run.color,
                           backgroundImage: buildTextGradient(run),
                           backgroundClip: buildTextGradient(run) ? 'text' : undefined,
@@ -350,6 +361,11 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
                         fontStyle: line.textRuns[0]?.fontStyle || 'normal',
                         fontWeight: line.textRuns[0]?.fontWeight || 'normal',
                         fontSynthesis: 'style weight',
+                        letterSpacing: getSyntheticBoldLetterSpacingPx(
+                          line.textRuns[0]?.fontFamily,
+                          line.textRuns[0]?.fontWeight,
+                          (line.textRuns[0]?.fontSize || 16) * scale
+                        ),
                         color: line.textRuns[0]?.color || '#000000',
                         opacity: line.textRuns[0]?.opacity ?? 1,
                         textDecoration: line.textRuns[0]?.decoration === 'Underline' ? 'underline' : 'none',
