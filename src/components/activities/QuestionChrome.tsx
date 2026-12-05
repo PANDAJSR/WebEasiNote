@@ -18,18 +18,18 @@ export function QuestionActivityChrome({ title, interval }: { title: string; int
   const lines = title.trim() ? title.replace(/\r\n?/g, '\n').split('\n') : []
   return <div aria-hidden='true' style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
     {lines.length > 0 && <>
-      <svg width='492' height='142' viewBox='0 0 492 142' style={{ position: 'absolute', left: 393, top: 0 }}>
+      <svg width='500' height='142' viewBox='0 0 500 142' style={{ position: 'absolute', left: 389, top: 0 }}>
         <defs>
           <linearGradient id='question-banner-fill' x1='0' y1='0' x2='0' y2='1'>
             <stop offset='0' stopColor={BANNER_FILL_TOP} />
             <stop offset='1' stopColor={BANNER_FILL_BOTTOM} />
           </linearGradient>
         </defs>
-        <path d='M0 0 H492 L471 142 H20 Z' fill='url(#question-banner-fill)'
+        <path d='M0 0 H500 L479 142 H20 Z' fill='url(#question-banner-fill)'
           stroke={BANNER_BORDER} strokeWidth={5} strokeLinejoin='round' />
-        {/* 官方羊皮纸两侧的撕裂缺口 */}
-        <path d='M1 44 L12 52 L1 58 M491 62 L477 68 L491 74 M4 112 L18 116 L4 121 M488 100 L474 104 L488 109'
-          fill='none' stroke={BANNER_BORDER} strokeWidth={4} strokeLinecap='round' />
+        {/* 官方羊皮纸两侧的撕裂缺口：从边框水平向内的一道折痕（不是交叉的 X）。 */}
+        <path d='M391 31 H405 M391 115 H405 M884 52 H871 M884 110 H871'
+          fill='none' stroke={BANNER_BORDER} strokeWidth={3} strokeLinecap='round' />
       </svg>
       <div style={{
         position: 'absolute', left: 393, top: -1, width: 492, height: 142, display: 'flex',
@@ -41,8 +41,8 @@ export function QuestionActivityChrome({ title, interval }: { title: string; int
       </div>
     </>}
     <div style={{
-      position: 'absolute', left: 489, top: 189, width: 301, height: 80, boxSizing: 'border-box',
-      borderRadius: 40, background: PILL_FILL, border: `3px solid ${PILL_BORDER}`, paddingTop: 2,
+      position: 'absolute', left: 489, top: 192, width: 301, height: 74, boxSizing: 'border-box',
+      borderRadius: 24, background: PILL_FILL, boxShadow: `0 4px 0 ${PILL_BORDER}`,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       fontFamily: '"Microsoft YaHei", "微软雅黑", sans-serif', fontSize: 24, fontWeight: 700, color: TITLE_COLOR
     }}>
