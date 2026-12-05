@@ -214,7 +214,10 @@ export function resolveShapeStroke(input: {
 
   const lineJoin = pen.lineJoin ? toStrokeLineJoin(pen.lineJoin) : 'round'
   let lineCap: StrokeLineCap
-  if (!pen.lineJoin || normalizeKey(pen.lineJoin) === 'round') {
+  if (dashes.length > 0) {
+    // 官方虚线的每段是平头矩形：线端不做 Round 外扩，否则每段会被加长一个线宽、间隙变窄。
+    lineCap = 'butt'
+  } else if (!pen.lineJoin || normalizeKey(pen.lineJoin) === 'round') {
     // 官方 IsSmoothJoin：LineJoin 为空或 Round 时线端强制 Round
     lineCap = 'round'
   } else if (input.closed && normalizeKey(pen.lineCap) === 'flat') {
