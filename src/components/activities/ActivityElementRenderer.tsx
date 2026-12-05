@@ -11,6 +11,9 @@ export function ActivityElementRenderer({ element, scale, resourceMap, slideInde
   const background = element.background?.type !== 'image' ? brushToCss(element.background) : undefined
   const stroke = element.stroke && brushToCss(element.stroke)
   const image = element.background?.type === 'image' ? resourceMap[element.background.sourceId] : undefined
+  // 绝对定位子元素以 padding box 为原点，而官方子元素坐标以活动框外沿为原点；
+  // 活动框带描边时这里要扣掉一圈边框宽度，否则文字会整体右/下移一个描边宽度。
+  const borderInset = element.strokeThickness > 0 ? element.strokeThickness : 0
   return <div style={{ ...styles.frame, left: element.x * scale, top: element.y * scale,
     width: element.width * scale, height: element.height * scale, transform: `rotate(${element.rotation}deg)`,
     background,
@@ -19,7 +22,9 @@ export function ActivityElementRenderer({ element, scale, resourceMap, slideInde
     {image && <img src={image} alt='' draggable={false} style={{ ...styles.image,
       objectFit: element.background?.type === 'image' && element.background.stretch === 'Uniform' ? 'contain' : 'fill',
       opacity: element.background?.opacity ?? 1, borderRadius: 'inherit' }} />}
-    {!element.contents.length && element.text && <TextElementRenderer element={element.text} scale={scale} />}
+    {!element.contents.length && element.text && <TextElementRenderer scale={scale}
+      element={borderInset ? { ...element.text,
+        x: element.text.x - borderInset, y: element.text.y - borderInset } : element.text} />}
     {element.contents.slice(0, 1).map(content => {
       // 官方旧 Contents 只取首个元素，重置其坐标并逐轴限制到活动框尺寸。
       const width = Math.min(content.width, element.width)
