@@ -8,6 +8,7 @@ import { buildTextGradient, getShadowStyle, getTextStrokeStyle } from './slide-r
 interface TableRendererProps {
   element: TableElement
   scale: number
+  resourceMap?: Record<string, string>
 }
 
 function getTextAlign(value: string | undefined): CSSProperties['textAlign'] {
@@ -52,6 +53,51 @@ function getCellLineHeight(line: TextLine, scale: number): number | null {
   if (!maxRun) return null
   const multiplier = convertSeewoLineSpacingToFontMultiplier(line.lineSpacing, maxRun)
   return multiplier ? maxRun.fontSize * scale * multiplier : null
+}
+
+function renderCellImageBrush(
+  cell: TableElement['rows'][number][number],
+  scale: number,
+  resourceMap?: Record<string, string>
+) {
+  const brush = cell.backgroundBrush
+  if (!brush || brush.type !== 'image') return null
+  const url = resourceMap?.[brush.sourceId]
+  if (!url) return null
+
+  // 官方 ImageBrush：Viewport 指定填充矩形（相对单元格包围盒），Stretch=Fill 把
+  // Viewbox 内容拉伸铺满该矩形。viewport 可能超出单元格（如 -0.5588 起点、
+  // 1.55963 宽），因此外层必须 overflow:hidden 裁切。语料中 66 个非默认
+  // viewport 全部是相对单位，Viewbox 均为整图，其余按默认铺满处理。
+  const viewport = brush.viewport
+  const relative = brush.viewportUnits !== 'Absolute'
+  const unit = (value: number) => (relative ? `${value * 100}%` : `${value * scale}px`)
+
+  return (
+    <div
+      aria-hidden
+      style={{
+        position: 'absolute',
+        inset: 0,
+        overflow: 'hidden',
+        pointerEvents: 'none'
+      }}
+    >
+      <div
+        style={{
+          position: 'absolute',
+          left: viewport ? unit(viewport.x) : 0,
+          top: viewport ? unit(viewport.y) : 0,
+          width: viewport ? unit(viewport.width) : '100%',
+          height: viewport ? unit(viewport.height) : '100%',
+          backgroundImage: `url("${url}")`,
+          backgroundSize: '100% 100%',
+          backgroundRepeat: 'no-repeat',
+          opacity: brush.opacity ?? 1
+        }}
+      />
+    </div>
+  )
 }
 
 function renderCellContent(
@@ -162,7 +208,7 @@ function renderCellContent(
 /**
  * 表格元素渲染器
  */
-export function TableRenderer({ element, scale }: TableRendererProps) {
+export function TableRenderer({ element, scale, resourceMap }: TableRendererProps) {
   const totalColumnWidth = element.columnWidths.reduce((sum, width) => sum + width, 0)
 
   // 官方 TableCell 构造函数：CellEditor.Margin = (hPadding/2, vPadding/2, hPadding/2, vPadding/2)
@@ -230,6 +276,7 @@ export function TableRenderer({ element, scale }: TableRendererProps) {
                         whiteSpace: 'nowrap'
                       }}
                     >
+                      {renderCellImageBrush(cell, scale, resourceMap)}
                       {renderCellContent(element, rowIndex, cellIndex, scale, {
                         left: cell.textMargin ? cell.textMargin.left * scale : hPadding,
                         right: cell.textMargin ? cell.textMargin.right * scale : hPadding,

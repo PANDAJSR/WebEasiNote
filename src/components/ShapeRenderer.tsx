@@ -9,6 +9,7 @@ import { ShapeInlineText } from './shape-renderer/ShapeInlineText'
 interface ShapeRendererProps {
   element: ShapeElement
   scale: number
+  resourceMap?: Record<string, string>
 }
 
 /**
@@ -24,7 +25,7 @@ const ARROW_CAPABLE_GEOMETRY_TYPES = new Set([
   'linearrowstartend'
 ])
 
-export function ShapeRenderer({ element, scale }: ShapeRendererProps) {
+export function ShapeRenderer({ element, scale, resourceMap }: ShapeRendererProps) {
   const { x, y, rotation = 0, opacity = 1, backgroundColor, backgroundBrush, path, borderWidth, borderColor, shadow, reflection } = element
   const hasShapePaths = Boolean(element.shapePaths && element.shapePaths.length > 0)
   const { renderWidth, renderHeight, pathScaleX, pathScaleY, pathTranslateX, pathTranslateY, resolvedFillRule, isFilled: shapeFilled } = getShapeGeometry(element)
@@ -126,6 +127,32 @@ export function ShapeRenderer({ element, scale }: ShapeRendererProps) {
 
   const hasGradientBrush = backgroundBrush?.type === 'linear' || backgroundBrush?.type === 'radial'
   const fillGradientId = hasGradientBrush ? `bg-grad-${element.id}` : undefined
+  const imageBrush = backgroundBrush?.type === 'image' ? backgroundBrush : undefined
+  const imageBrushUrl = imageBrush ? resourceMap?.[imageBrush.sourceId] : undefined
+  const imageClipId = imageBrushUrl ? `bg-img-clip-${element.id}` : undefined
+  // 官方 ImageBrush 的 Viewport 是相对形状包围盒的填充矩形（Viewbox 在语料中均为整图）。
+  // 形状背景图不能仅当作 CSS 背景：它必须被形状路径裁切，故用 SVG <image> + clipPath。
+  const imageViewport = imageBrush?.viewport
+  const viewportRelative = imageBrush?.viewportUnits !== 'Absolute'
+  const imageRect = imageViewport
+    ? {
+        x: viewportRelative ? imageViewport.x * renderWidth : imageViewport.x,
+        y: viewportRelative ? imageViewport.y * renderHeight : imageViewport.y,
+        width: viewportRelative ? imageViewport.width * renderWidth : imageViewport.width,
+        height: viewportRelative ? imageViewport.height * renderHeight : imageViewport.height
+      }
+    : { x: 0, y: 0, width: renderWidth, height: renderHeight }
+  const hasImageFill = Boolean(
+    imageBrushUrl &&
+      (shapeFilled || element.shapePaths?.some(sp => sp.isFilled))
+  )
+  const imageClipPaths = hasImageFill
+    ? hasShapePaths
+      ? element.shapePaths!.filter(sp => sp.isFilled).map(sp => sp.path)
+      : shapeFilled
+        ? [path]
+        : []
+    : []
   const resolvedFill = fillGradientId ? `url(#${fillGradientId})` : backgroundColor
   const flipTransform = `${element.flipHorizontal ? 'scaleX(-1) ' : ''}${element.flipVertical ? 'scaleY(-1) ' : ''}`
 
@@ -141,9 +168,9 @@ export function ShapeRenderer({ element, scale }: ShapeRendererProps) {
         transformOrigin: 'center center'
       }}
     >
-      {hasGradientBrush && (
+      {(hasGradientBrush || hasImageFill) && (
         <defs>
-          {backgroundBrush.type === 'linear' && (
+          {backgroundBrush?.type === 'linear' && (
             <linearGradient
               id={fillGradientId}
               x1={`${backgroundBrush.startPoint.x * 100}%`}
@@ -156,7 +183,7 @@ export function ShapeRenderer({ element, scale }: ShapeRendererProps) {
               ))}
             </linearGradient>
           )}
-          {backgroundBrush.type === 'radial' && (
+          {backgroundBrush?.type === 'radial' && (
             <radialGradient
               id={fillGradientId}
               cx={`${backgroundBrush.center.x * 100}%`}
@@ -168,10 +195,28 @@ export function ShapeRenderer({ element, scale }: ShapeRendererProps) {
               ))}
             </radialGradient>
           )}
+          {hasImageFill && imageClipId && (
+            <clipPath id={imageClipId}>
+              {imageClipPaths.map((d, idx) => (
+                <path key={idx} d={d} fillRule={resolvedFillRule} />
+              ))}
+            </clipPath>
+          )}
         </defs>
       )}
       <g transform={`translate(${visualPadding + pathTranslateX} ${visualPadding + pathTranslateY}) scale(${pathScaleX} ${pathScaleY})`}>
-        {hasShapePaths ? (
+        {hasImageFill && imageBrushUrl && imageClipId && (
+          <image
+            href={imageBrushUrl}
+            x={imageRect.x}
+            y={imageRect.y}
+            width={imageRect.width}
+            height={imageRect.height}
+            preserveAspectRatio='none'
+            clipPath={`url(#${imageClipId})`}
+            opacity={imageBrush?.opacity ?? 1}
+          />
+        )}        {hasShapePaths ? (
           element.shapePaths!.map((sp, spIdx) => {
             const isFilled = sp.isFilled && (!isTransparentPaint(resolvedFill)
               || (element.geometryType.toLowerCase() === 'smilingface' && sp.fill !== undefined))

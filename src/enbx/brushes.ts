@@ -33,6 +33,15 @@ export type Brush =
       stretch?: string
       tileMode?: string
       opacity?: number
+      /**
+       * WPF ImageBrush 的 Viewport/Viewbox。RelativeToBoundingBox 时是 0~1 的相对矩形，
+       * Absolute 时是设备无关像素。Viewbox 裁剪源图，Viewport 决定填充区域。
+       */
+      viewport?: { x: number; y: number; width: number; height: number }
+      viewbox?: { x: number; y: number; width: number; height: number }
+      viewboxUnits?: string
+      viewportUnits?: string
+      relativeMatrixTransform?: string
     }
 
 function parsePoint(value: string | null | undefined, fallback: { x: number; y: number }): { x: number; y: number } {
@@ -48,6 +57,20 @@ function parseNumber(value: string | null | undefined, fallback: number): number
   if (!value) return fallback
   const parsed = parseFloat(value)
   return Number.isFinite(parsed) ? parsed : fallback
+}
+
+interface BrushRect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+function parseRect(value: string | null | undefined): BrushRect | undefined {
+  if (!value) return undefined
+  const parts = value.split(/[,\s]+/).map(item => parseFloat(item.trim()))
+  if (parts.length < 4 || !parts.slice(0, 4).every(Number.isFinite)) return undefined
+  return { x: parts[0], y: parts[1], width: parts[2], height: parts[3] }
 }
 
 function parseGradientStopsFromNode(stopsContainer: Element | null): GradientStop[] {
@@ -206,13 +229,37 @@ export function parseBrush(node: Element | null | undefined): Brush | null {
         imageNode.getAttribute('Opacity') || getDirectChildText(imageNode, 'Opacity'),
         1
       )
-      return {
+      const viewboxUnits =
+        imageNode.getAttribute('ViewboxUnits') ||
+        getDirectChildText(imageNode, 'ViewboxUnits') ||
+        undefined
+      const viewportUnits =
+        imageNode.getAttribute('ViewportUnits') ||
+        getDirectChildText(imageNode, 'ViewportUnits') ||
+        undefined
+      const viewbox = parseRect(
+        imageNode.getAttribute('Viewbox') || getDirectChildText(imageNode, 'Viewbox')
+      )
+      const viewport = parseRect(
+        imageNode.getAttribute('Viewport') || getDirectChildText(imageNode, 'Viewport')
+      )
+      const relativeMatrixTransform =
+        imageNode.getAttribute('RelativeMatrixTransform') ||
+        getDirectChildText(imageNode, 'RelativeMatrixTransform') ||
+        undefined
+      const imageBrush: Extract<Brush, { type: 'image' }> = {
         type: 'image',
         sourceId,
         stretch,
         tileMode,
         opacity
       }
+      if (viewbox) imageBrush.viewbox = viewbox
+      if (viewport) imageBrush.viewport = viewport
+      if (viewboxUnits) imageBrush.viewboxUnits = viewboxUnits
+      if (viewportUnits) imageBrush.viewportUnits = viewportUnits
+      if (relativeMatrixTransform) imageBrush.relativeMatrixTransform = relativeMatrixTransform
+      return imageBrush
     }
   }
 

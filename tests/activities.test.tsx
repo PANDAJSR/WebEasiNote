@@ -28,7 +28,12 @@ test('真实活动 ImageBrush/Source 独立读取，不把 Stretch/矩阵等字�
   const brushXml = readFileSync(new URL('./fixtures/activity-image-brush.xml', import.meta.url), 'utf8')
   const brush = parseBrush(new DOMParser().parseFromString(brushXml, 'text/xml').documentElement)
   assert.deepEqual(brush, { type: 'image', sourceId: '9d4ae8f4c02eed926eafce20d89b28e7',
-    stretch: 'Fill', tileMode: 'None', opacity: 1 })
+    stretch: 'Fill', tileMode: 'None', opacity: 1,
+    viewbox: { x: 0, y: 0, width: 1, height: 1 },
+    viewport: { x: 0, y: 0, width: 1, height: 1 },
+    viewboxUnits: 'RelativeToBoundingBox',
+    viewportUnits: 'RelativeToBoundingBox',
+    relativeMatrixTransform: '1,0,0,1,0,0' })
   const slide = parseSlideXML(xml.replace('<Background><ColorBrush>#ffdbf4d5</ColorBrush></Background>',
     brushXml.replace(/<!--[\s\S]*?-->/, '')))
   const container = document.createElement('div')

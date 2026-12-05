@@ -99,7 +99,7 @@ export function ElementRenderer({
     case 'text':
       return <TextElementRenderer element={element} scale={scale} />
     case 'shape':
-      return <ShapeRenderer element={element as ShapeElement} scale={scale} />
+      return <ShapeRenderer element={element as ShapeElement} scale={scale} resourceMap={resourceMap} />
     case 'picture':
       return <PictureRenderer element={element as PictureElement} scale={scale} resourceMap={resourceMap} />
     case 'audio':
@@ -130,7 +130,7 @@ export function ElementRenderer({
         />
       )
     case 'table':
-      return <TableRenderer element={element as TableElement} scale={scale} />
+      return <TableRenderer element={element as TableElement} scale={scale} resourceMap={resourceMap} />
     case 'topic':
       return <TopicRenderer element={element as TopicElement} scale={scale} slideWidth={slideWidth} slideHeight={slideHeight} />
     case 'cylinder':
