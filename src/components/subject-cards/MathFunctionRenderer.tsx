@@ -34,7 +34,7 @@ export function MathFunctionRenderer({ element, scale, active }: {
   }
   const handleReset = () => { setZoom(1); setOffset([0, 0]); setMesh(element.showTypes.includes('Mesh')) }
   return <SubjectCardFrame element={element} scale={scale} active={active} label="函数图像" style={{ background: '#fafafa', boxShadow: 'none', border: '1px solid #f0f0f0', borderRadius: 0 }}>
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ margin: 3, background: '#ffffff', cursor: active ? 'grab' : undefined, touchAction: 'none' }}
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ margin: 1, background: '#ffffff', cursor: active ? 'grab' : undefined, touchAction: 'none' }}
       onPointerDown={event => { if (active) { drag.current = [event.clientX, event.clientY, ...offset]; event.currentTarget.setPointerCapture(event.pointerId) } }}
       onPointerMove={event => { if (active && drag.current) setOffset([drag.current[2] + (event.clientX - drag.current[0]) / scale, drag.current[3] + (event.clientY - drag.current[1]) / scale]) }}
       onPointerUp={() => { drag.current = null }} onPointerCancel={() => { drag.current = null }}>
@@ -42,9 +42,9 @@ export function MathFunctionRenderer({ element, scale, active }: {
       <g clipPath={`url(#${clip})`}>
         {mesh && [0, 1].map(axis => lines(axis).map(i => {
           const pos = origin[axis] + i * grid[axis]
-          return <path key={`${axis}-${i}`} d={axis ? `M0 ${pos}H${size}` : `M${pos} 0V${size}`} stroke={i % element.tagStep[axis] === 0 ? '#999999' : '#dedede'} strokeWidth={.7} />
+          return <path key={`${axis}-${i}`} d={axis ? `M0 ${pos}H${size}` : `M${pos} 0V${size}`} stroke={i % element.tagStep[axis] === 0 ? '#dfdfdf' : '#f6f6f6'} strokeWidth={1.5} />
         }))}
-        {element.showTypes.includes('CoordinateAxes') && <g stroke="#464646" fill="#464646" strokeWidth={1.5}>
+        {element.showTypes.includes('CoordinateAxes') && <g stroke="#464646" fill="#464646" strokeWidth={1}>
           <path d={`M0 ${origin[1]}H${size}M${origin[0]} 0V${size}`} fill="none" />
           <path d={`M${size} ${origin[1]}l-5 -3v6zM${origin[0]} 0l-3 5h6z`} stroke="none" />
           <text x={size - 7} y={origin[1] - 8} fontSize="12" stroke="none">x</text><text x={origin[0] - 18} y="10" fontSize="12" stroke="none">y</text>
