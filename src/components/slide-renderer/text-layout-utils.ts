@@ -36,38 +36,41 @@ export function sliceLineRunsByLineProperties(
     return [{ runs: textRuns }]
   }
 
+  // 官方 `LineProperty.StartOffset/Length` 以「码点（字符）」计数，而不是 JS 字符串
+  // 的 UTF-16 编码单元。含增补平面字符（如 emoji、CJK 扩展 B 的 `𠮷`）时，二者
+  // 每个字符相差 1，按字符串下标切分会把换行位置整体前移，导致整段文字错行。
+  // 因此按码点切分。
   const breakOffsets = lineProperties.slice(1).map(p => p.startOffset)
   const visualLines: VisualLine[] = []
   let currentRuns: TextElement['textLines'][number]['textRuns'] = []
-  let currentOffset = 0
+  let currentCodePointOffset = 0
   let breakIndex = 0
 
   for (const run of textRuns) {
-    let runText = run.text
-    let runStart = currentOffset
+    const codePoints = Array.from(run.text)
+    let localOffset = 0
 
-    while (breakIndex < breakOffsets.length && runStart + runText.length > breakOffsets[breakIndex]) {
-      const splitAt = breakOffsets[breakIndex] - runStart
-      if (splitAt > 0) {
-        currentRuns.push({
-          ...run,
-          text: runText.slice(0, splitAt)
-        })
+    while (
+      breakIndex < breakOffsets.length &&
+      breakOffsets[breakIndex] <= currentCodePointOffset + codePoints.length
+    ) {
+      const localBreak = breakOffsets[breakIndex] - currentCodePointOffset
+      if (localBreak > localOffset) {
+        currentRuns.push({ ...run, text: codePoints.slice(localOffset, localBreak).join('') })
       }
       visualLines.push({ runs: currentRuns })
       currentRuns = []
-      runText = runText.slice(splitAt)
-      runStart = breakOffsets[breakIndex]
+      localOffset = localBreak
       breakIndex += 1
+      // 换行点在当前 run 末尾：剩余部分从下一个 run 继续。
+      if (localOffset >= codePoints.length) break
     }
 
-    if (runText.length > 0) {
-      currentRuns.push({
-        ...run,
-        text: runText
-      })
+    const rest = codePoints.slice(localOffset).join('')
+    if (rest.length > 0) {
+      currentRuns.push({ ...run, text: rest })
     }
-    currentOffset += run.text.length
+    currentCodePointOffset += codePoints.length
   }
 
   if (currentRuns.length > 0 || visualLines.length === 0) {
