@@ -1,7 +1,10 @@
 import type { ShapeElement } from '../../enbx/shapes'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { buildFontFamily } from '../../text/font-utils'
 import { resolveTextMarkers } from '../../text/text-markers'
-import { convertSeewoLineSpacingToFontMultiplier } from '../../text/line-spacing'
+import {
+  convertSeewoLineSpacingToFontMultiplier
+} from '../../text/line-spacing'
 
 function buildTextGradient(run: NonNullable<ShapeElement['inlineText']>[number]['textRuns'][number]): string | undefined {
   const gradient = run.gradient
@@ -22,6 +25,20 @@ function buildTextGradient(run: NonNullable<ShapeElement['inlineText']>[number][
 export function ShapeInlineText({ element, scale, visualPadding }: { element: ShapeElement; scale: number; visualPadding: number }) {
   const { inlineText, width, height } = element
   const extraHorizontalPadding = 10 * scale
+  // 官方 TextBlock 从顶部开始排版溢出内容，Chromium 的居中会上下均分。
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [contentOverflows, setContentOverflows] = useState(false)
+  useLayoutEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    const available = container.clientHeight
+    const total = Array.from(container.children).reduce((sum, child) => {
+      const style = getComputedStyle(child)
+      return sum + child.getBoundingClientRect().height
+        + (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0)
+    }, 0)
+    setContentOverflows(total > available + 0.5)
+  }, [element, scale])
 
     if (!inlineText || inlineText.length === 0) return null
 
@@ -43,9 +60,12 @@ export function ShapeInlineText({ element, scale, visualPadding }: { element: Sh
       const lineHeightPx = getLineHeightPx(line)
       return lineHeightPx === null ? 'normal' : `${lineHeightPx}px`
     }
+    const getStrutRun = (line: NonNullable<ShapeElement['inlineText']>[number]) =>
+      line.textRuns.reduce((max, run) => (run.fontSize > max.fontSize ? run : max), line.textRuns[0])
 
     return (
       <div
+        ref={containerRef}
         style={{
           position: 'absolute',
           top: visualPadding * scale,
@@ -55,7 +75,7 @@ export function ShapeInlineText({ element, scale, visualPadding }: { element: Sh
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          justifyContent: 'center',
+          justifyContent: contentOverflows ? 'flex-start' : 'center',
           padding: 0,
           boxSizing: 'border-box',
         }}
@@ -69,16 +89,25 @@ export function ShapeInlineText({ element, scale, visualPadding }: { element: Sh
             const forceLineHeight = lineHeightPx !== null && !hasExplicitBreak
               && !(line.lines && line.lines.length > 1)
 
+            const strutRun = getStrutRun(line)
             return (
               <div
                 key={lineIndex}
                 style={{
                   width: '100%',
                   position: 'relative',
+                  // 形状内联文本的垂直居中由形状高度决定，官方此处未见 0.8/0.2 的额外下移，
+                  // 若再叠加偏移会整体偏低（`1 邓稼先` 第 21 页实测）。
+                  top: undefined,
                   height: forceLineHeight ? lineHeightPx : undefined,
                   paddingLeft: (line.marginLeft || 0) * scale + extraHorizontalPadding,
                   paddingRight: extraHorizontalPadding,
                   textAlign: line.textAlignment.toLowerCase() as 'left' | 'center' | 'right',
+                  fontFamily: buildFontFamily(strutRun?.fontFamily),
+                  fontSize: strutRun ? strutRun.fontSize * scale : undefined,
+                  fontStyle: strutRun?.fontStyle,
+                  fontWeight: strutRun?.fontWeight,
+                  fontSynthesis: 'style weight',
                   lineHeight: getLineHeight(line),
                   marginTop: (line.spaceBefore || 0) * scale,
                   marginBottom: (line.spaceAfter || 0) * scale,

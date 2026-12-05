@@ -32,10 +32,9 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
   const enableAutoWrap = !element.ruledPaper && element.arrangingType !== 'Vertical'
   const markers = resolveTextMarkers(textLines)
   const textOuterPadding = 10 * scale
-  // Manual 文本框（Text 元素）官方顶部还带有 10px 内边距；Height 自适应文本框没有。
+  // Manual 文本框（Text 元素）四周统一 10px 内边距，首段之前的段前距由官方忽略。
   const textVerticalPadding = 10 * scale
   const textTopPadding = textVerticalPadding
-    + (element.sizeToContent === 'Manual' && element.verticalTextAlignment === 'Top' ? 10 * scale : 0)
   const mainHeight = height * scale
   const baseWidth = (width + 2) * scale
   const containerPadding = textVerticalPadding
@@ -132,7 +131,8 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
     return maxRunFontSize * 1.2
   }
   const contentHeight = Math.max(
-    textLines.reduce((sum, line) => sum + estimateLineContentHeight(line) + (line.spaceBefore || 0) * scale + (line.spaceAfter || 0) * scale, 0),
+    textLines.reduce((sum, line, index) => sum + estimateLineContentHeight(line)
+      + (index === 0 ? 0 : (line.spaceBefore || 0) * scale) + (line.spaceAfter || 0) * scale, 0),
     1
   )
   const availableHeight = Math.max(mainHeight - containerPadding * 2, 0)
@@ -254,7 +254,8 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
               whiteSpace: enableAutoWrap ? 'pre-wrap' : 'nowrap',
               wordBreak: enableAutoWrap ? 'break-word' : 'keep-all',
               overflowWrap: enableAutoWrap ? 'anywhere' : undefined,
-              marginTop: (line.spaceBefore || 0) * scale,
+              // 官方 `HorizontalTextLayer.LayoutLineVisuals` 对第一个段落忽略 ParagraphBefore。
+              marginTop: lineIndex === 0 ? 0 : (line.spaceBefore || 0) * scale,
               marginBottom: (line.spaceAfter || 0) * scale,
               direction: line.direction === 'RightToLeft' ? 'rtl' : 'ltr',
               textIndent: line.indentType === 'FirstLine' && (line.indent || 0) !== 0

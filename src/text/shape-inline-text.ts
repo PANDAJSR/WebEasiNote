@@ -56,6 +56,18 @@ export function parseTextLineForShape(lineNode: Element): TextLine | null {
 
     const textRuns: TextLine['textRuns'] = []
 
+    // 官方换行结果（LineProperty）：形状内联文本与普通文本一样需要它来锁定多行行高，
+    // 否则会被当成单行、在形状内垂直居中时整体偏移。
+    const linesNode = lineNode.querySelector('Lines')
+    const lines: Array<{ startOffset: number; length: number }> = []
+    if (linesNode) {
+      linesNode.querySelectorAll('LineProperty').forEach(pn => {
+        const startOffset = parseInt(getElementText(pn, 'StartOffset') || '0', 10)
+        const length = parseInt(getElementText(pn, 'Length') || '0', 10)
+        lines.push({ startOffset, length })
+      })
+    }
+
     const textRunsNode = lineNode.querySelector('TextRuns')
     if (textRunsNode) {
       const textRunNodes = textRunsNode.querySelectorAll('TextRun')
@@ -124,7 +136,8 @@ export function parseTextLineForShape(lineNode: Element): TextLine | null {
       lineSpacing,
       fixedLineSpacing: Number.isFinite(fixedLineSpacing) ? fixedLineSpacing : undefined,
       spaceBefore,
-      spaceAfter
+      spaceAfter,
+      lines: lines.length > 0 ? lines : undefined
     }
   } catch (error) {
     console.error('    [ShapeText] 解析文本行失败:', error)
