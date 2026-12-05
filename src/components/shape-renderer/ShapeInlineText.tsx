@@ -2,6 +2,7 @@ import type { ShapeElement } from '../../enbx/shapes'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { buildFontFamily, getSyntheticBoldLetterSpacingPx } from '../../text/font-utils'
 import { resolveTextMarkers } from '../../text/text-markers'
+import { sliceLineRunsByLineProperties } from '../slide-renderer/text-layout-utils'
 import {
   convertSeewoLineSpacingToFontMultiplier,
   resolveWpfRenderingFontLineSpacing
@@ -182,8 +183,11 @@ export function ShapeInlineText({ element, scale, visualPadding }: { element: Sh
                   )
                 })()}
                 {hasRenderableText
-                  ? line.textRuns.map((run, runIndex) => (
-                    (() => {
+                  ? (() => {
+                    // 官方换行结果（`LineProperty`）按视觉行渲染，避免浏览器把收尾标点
+                    // 挤到下一行行首（WPF 有禁则处理，`line-break: anywhere` 没有）。
+                    const visualLines = sliceLineRunsByLineProperties(line.textRuns, line.lines)
+                    const renderRuns = (runs: typeof line.textRuns) => runs.map((run, runIndex) => {
                       const gradient = buildTextGradient(run)
                       const opacity = (run.opacity ?? 1) * (run.gradient?.opacity ?? 1)
                       return (
@@ -212,8 +216,23 @@ export function ShapeInlineText({ element, scale, visualPadding }: { element: Sh
                           {run.text}
                         </span>
                       )
-                    })()
-                  ))
+                    })
+                    return visualLines.length > 1
+                      ? visualLines.map((vLine, vLineIdx) => (
+                        <span
+                          key={vLineIdx}
+                          style={{
+                            display: 'block',
+                            height: lineHeightPx ?? undefined,
+                            whiteSpace: 'pre',
+                            textIndent: vLineIdx === 0 ? 'inherit' : '0px'
+                          }}
+                        >
+                          {renderRuns(vLine.runs)}
+                        </span>
+                      ))
+                      : renderRuns(line.textRuns)
+                  })()
                   : (
                     <span
                       style={{
