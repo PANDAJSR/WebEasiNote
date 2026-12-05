@@ -102,7 +102,10 @@ export function ShapeRenderer({ element, scale, resourceMap }: ShapeRendererProp
   const shadowPadding = shadow
     ? Math.max(Math.abs(shadowOffsetX) + shadowBlur, Math.abs(shadowOffsetY) + shadowBlur)
     : 0
-  const visualPadding = shadowPadding + strokePadding
+  // 取整让 SVG 视口原点落在整数像素上。否则 borderWidth/2+1 产生 .5 偏移，
+  // Chromium 会把 SVG 图层吸附到整像素，导致 1px 描边整体落到填充外侧那一格，
+  // 而官方 WPF 是描边居中（内外各半像素）。取整后边缘抗锯齿与官方一致。
+  const visualPadding = Math.ceil(shadowPadding + strokePadding)
 
   const hasReflection = !!reflection
   const reflectionOffset = hasReflection ? reflection.offsetY * scale : 0
