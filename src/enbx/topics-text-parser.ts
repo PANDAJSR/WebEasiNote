@@ -1,5 +1,6 @@
 import type { TextLine, TextRun } from '../types'
 import { convertSeewoFontSizeToCssPx } from '../text/font-utils'
+import { convertSeewoFixedLineSpacingToPx } from '../text/line-spacing'
 import { getDirectChildElement, getDirectChildText, parseColor } from './xml-utils'
 
 function parseNumber(value: string | null, fallback = 0): number {
@@ -218,7 +219,12 @@ function parseTextLine(lineNode: Element, defaultAlignment: 'Left' | 'Center' | 
       marginLeft,
       direction,
       lineSpacing,
-      fixedLineSpacing: Number.isFinite(fixedLineSpacing) ? fixedLineSpacing : undefined,
+      fixedLineSpacing: Number.isFinite(fixedLineSpacing) && fixedLineSpacing > 0
+        ? convertSeewoFixedLineSpacingToPx(
+            fixedLineSpacing,
+            textRuns.map(run => ({ fontSize: run.fontSize, fontFamily: run.fontFamily, text: run.text }))
+          )
+        : undefined,
       spaceBefore,
       spaceAfter
     }

@@ -131,6 +131,8 @@ export const KNOWN_PARAMETERS: Record<string, Set<string>> = {
     'RelationalId',
     'ContentWidth',
     'ContentHeight',
+    'ActualContentWidth',
+    'ActualContentHeight',
     'ExpandBehavior',
     'RightSubHide',
     'IsSymmetry',

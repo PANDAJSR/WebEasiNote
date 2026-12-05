@@ -28,8 +28,14 @@ function parseTopicNode(nodeElement: Element, fallbackFill: string, fallbackStro
   const title = parseTitleStyle(getDirectChildElement(nodeElement, 'Title'))
   const location = parsePoint(getDirectChildText(nodeElement, 'Location'))
   const nodeStyle = parseNodeStyle(nodeElement, fallbackFill, fallbackStroke)
-  const width = parseNumber(getDirectChildText(nodeElement, 'ContentWidth'), 140)
-  const height = parseNumber(getDirectChildText(nodeElement, 'ContentHeight'), 46)
+  const width = parseNumber(
+    getDirectChildText(nodeElement, 'ContentWidth') ?? getDirectChildText(nodeElement, 'ActualContentWidth'),
+    140
+  )
+  const height = parseNumber(
+    getDirectChildText(nodeElement, 'ContentHeight') ?? getDirectChildText(nodeElement, 'ActualContentHeight'),
+    46
+  )
   const id =
     getDirectChildText(nodeElement, 'NodeId')
     || `node-${location.x.toFixed(1)}-${location.y.toFixed(1)}`
@@ -70,8 +76,14 @@ export function parseTopicElement(topicNode: Element): TopicElement | null {
     const mapType = getDirectChildText(topicNode, 'MapType') || topicType
     const branchType = getDirectChildText(topicNode, 'BranchType') || 'Ellipse'
 
-    const contentWidth = parseNumber(getDirectChildText(topicNode, 'ContentWidth'), 180)
-    const contentHeight = parseNumber(getDirectChildText(topicNode, 'ContentHeight'), 56)
+    const contentWidth = parseNumber(
+      getDirectChildText(topicNode, 'ContentWidth') ?? getDirectChildText(topicNode, 'ActualContentWidth'),
+      180
+    )
+    const contentHeight = parseNumber(
+      getDirectChildText(topicNode, 'ContentHeight') ?? getDirectChildText(topicNode, 'ActualContentHeight'),
+      56
+    )
 
     const rootTitle = parseTitleStyle(getDirectChildElement(topicNode, 'Title'))
     const rootStyle = parseNodeStyle(topicNode, '#dce8ff', '#86a7dc')

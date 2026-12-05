@@ -26,7 +26,8 @@ export function TopicRenderer({ element, scale, slideWidth, slideHeight }: Topic
     element.contentHeight,
     element.textLines,
     element.title,
-    element.fontSize
+    element.fontSize,
+    true
   )
   const rootWidth = rootVisualSize.width
   const rootHeight = rootVisualSize.height

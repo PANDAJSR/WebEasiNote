@@ -279,8 +279,13 @@ export function parseSlideXML(xmlString: string): SlideData {
   
   // 解析基本属性
   const id = getElementText(slideElement, 'Id') || 'unknown'
-  const width = parseInt(getElementText(slideElement, 'Width') || '1280', 10)
-  const height = parseInt(getElementText(slideElement, 'Height') || '720', 10)
+  // PPTX 导入的个别页面会把尺寸序列化成 "NaN"，此时回落到标准 1280×720。
+  const parseDimension = (raw: string | null | undefined, fallback: number): number => {
+    const parsed = parseFloat(raw ?? '')
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback
+  }
+  const width = parseDimension(getElementText(slideElement, 'Width'), 1280)
+  const height = parseDimension(getElementText(slideElement, 'Height'), 720)
   const transitionKey = (getElementText(slideElement, 'TransitionKey') || 'None').trim()
   const durationTicks = parseInt(getElementText(slideElement, 'Duration') || '0', 10)
   const transitionDurationMs = Number.isFinite(durationTicks) && durationTicks > 0

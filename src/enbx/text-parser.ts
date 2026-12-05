@@ -3,6 +3,7 @@ import type { TextElement, TextLine, TextRun } from '../types';
 import { getElementText, parseColor } from './xml-utils';
 import { getDirectChildElement, getDirectChildText } from './xml-utils'
 import { convertSeewoFontSizeToCssPx } from '../text/font-utils'
+import { convertSeewoFixedLineSpacingToPx } from '../text/line-spacing'
 import { parseBrush, brushToCss } from './brushes'
 
 export interface ParsedRichText {
@@ -247,7 +248,12 @@ function parseTextLine(lineNode: Element): TextLine | null {
       marginLeft,
       direction,
       lineSpacing,
-      fixedLineSpacing: Number.isFinite(fixedLineSpacing) ? fixedLineSpacing : undefined,
+      fixedLineSpacing: Number.isFinite(fixedLineSpacing) && fixedLineSpacing > 0
+        ? convertSeewoFixedLineSpacingToPx(
+            fixedLineSpacing,
+            textRuns.map(run => ({ fontSize: run.fontSize, fontFamily: run.fontFamily, text: run.text }))
+          )
+        : undefined,
       spaceBefore,
       spaceAfter
     };

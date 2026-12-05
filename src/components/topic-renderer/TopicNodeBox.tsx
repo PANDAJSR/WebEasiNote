@@ -216,15 +216,14 @@ export function TopicNodeBox({
           top: 0,
           width: width * scale,
           height: height * scale,
-          border: `${(isRoot ? 2.2 : 1.8) * scale}px solid ${strokeColor}`,
-          boxShadow: `0 0 0 ${(isRoot ? 1.2 : 1) * scale}px ${strokeColor}`,
-          borderRadius: 14 * scale,
+          border: `${1 * scale}px solid ${strokeColor}`,
+          borderRadius: (isRoot ? 14 : 4) * scale,
           backgroundColor: fillColor,
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'center',
-          padding: `${4 * scale}px ${4 * scale}px`,
+          padding: isRoot ? 0 : `0 ${9 * scale}px 0 ${23 * scale}px`,
           pointerEvents: 'none',
           overflow: 'visible'
         }}

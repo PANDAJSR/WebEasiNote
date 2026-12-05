@@ -35,12 +35,14 @@ interface HorizontalMeasure {
   rightChildren: HorizontalMeasure[]
 }
 
-const HORIZONTAL_NODE_PADDING = 6
-const VERTICAL_NODE_PADDING = 4
-const HORIZONTAL_NODE_GAP_X = 92
+const HORIZONTAL_NODE_GAP_X = 58
 const HORIZONTAL_NODE_GAP_Y = 26
 const VERTICAL_NODE_GAP_X = 34
 const VERTICAL_NODE_GAP_Y = 68
+// 官方 MindMapNode.ContainerWidth：一级节点 = ContentGrid.Width - 35，其余 - 37。
+// 保存的 ContentWidth 是文本编辑区宽度，节点外框需要补回左右边距与边框。
+const ROOT_NODE_EXTRA_WIDTH = 55
+const CHILD_NODE_EXTRA_WIDTH = 37
 const TOPIC_TEXT_LINE_HEIGHT = 1.1
 
 function estimateSingleLineTextWidth(text: string, fontSize: number): number {
@@ -105,14 +107,14 @@ export function getNodeVisualSize(
   contentHeight: number,
   textLines: TextLine[],
   text: string,
-  fontSize: number
+  fontSize: number,
+  isRoot = false
 ): { width: number; height: number } {
   const textBlockSize = estimateTextBlockSize(textLines, text, fontSize)
-  const textDrivenWidth = textBlockSize.width + HORIZONTAL_NODE_PADDING * 2 + 2
-  const textDrivenHeight = textBlockSize.height + VERTICAL_NODE_PADDING * 2 + 2
+  const extraWidth = isRoot ? ROOT_NODE_EXTRA_WIDTH : CHILD_NODE_EXTRA_WIDTH
   return {
-    width: Math.max(contentWidth + HORIZONTAL_NODE_PADDING * 2, textDrivenWidth, 72),
-    height: Math.max(contentHeight + VERTICAL_NODE_PADDING * 2, textDrivenHeight, 34)
+    width: Math.max(contentWidth > 0 ? contentWidth + extraWidth : textBlockSize.width + extraWidth, 72),
+    height: Math.max(contentHeight > 0 ? contentHeight : textBlockSize.height, 34)
   }
 }
 

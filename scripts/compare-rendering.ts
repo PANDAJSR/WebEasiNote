@@ -16,13 +16,14 @@ const { values, positionals } = parseArgs({ allowPositionals: true, options: {
   output: { type: 'string', short: 'o' }, tolerance: { type: 'string' }, shift: { type: 'string' },
   'tile-size': { type: 'string' }, 'min-region-pixels': { type: 'string' }, timeout: { type: 'string' },
   settle: { type: 'string' }, 'max-pages': { type: 'string' }, 'fail-score': { type: 'string' },
-  channel: { type: 'string' }, help: { type: 'boolean', short: 'h' }
+  channel: { type: 'string' }, previews: { type: 'string' }, help: { type: 'boolean', short: 'h' }
 } })
 if (values.help || !positionals.length) {
   console.log(`用法：pnpm compare:rendering <ENBX 文件或目录> [更多文件/目录] --output artifacts/visual-diff
 递归扫描目录；支持 --max-pages 10（每份课件） --tolerance 0.06 --shift 1
 --tile-size 16 --min-region-pixels 24 --timeout 60000 --settle 500
 --channel msedge（使用本机 Edge） --fail-score 5（差异超限退出码 1）
+--previews artifacts/official（外部官方预览目录，按课件名分组，如 <课件名>/Slide_0.png）
 错误退出码 2；缺少官方逐页预览会跳过。报告包含课件截图，请保存在本地。`)
   process.exit(values.help ? 0 : 2)
 }
@@ -43,6 +44,7 @@ if (options.timeout < 1000 || options.settle < 0 || !Number.isInteger(options.ma
 }
 const root = fileURLToPath(new URL('..', import.meta.url))
 const output = path.resolve(values.output ?? 'artifacts/visual-diff')
+const previewRoot = values.previews ? path.resolve(values.previews) : undefined
 const files = new Set<string>()
 async function collect(input: string) {
   const info = await stat(input)
@@ -123,15 +125,22 @@ try {
       const loadWarnings = messages.map(message => `课件加载阶段（可能涉及其他页面）：${message}`)
       const directory = createHash('sha256').update(file).digest('hex').slice(0, 16)
       await mkdir(path.join(output, directory), { recursive: true })
+      const externalPreviewDir = previewRoot
+        ? path.join(previewRoot, path.basename(file, path.extname(file)))
+        : undefined
       for (const [index, slidePath] of slidePaths.slice(0, options.maxPages).entries()) {
-        const preview = zip.file(slidePath.replace('Slides/', 'SlideThumbnails/').replace('.xml', '.png'))
+        const embedded = zip.file(slidePath.replace('Slides/', 'SlideThumbnails/').replace('.xml', '.png'))
+        const previewName = slidePath.replace('Slides/', '').replace('.xml', '.png')
+        const external = externalPreviewDir ? path.join(externalPreviewDir, previewName) : undefined
+        const externalBytes = external ? await readFile(external).catch(() => undefined) : undefined
+        const preview = embedded ? await embedded.async('nodebuffer') : externalBytes
         if (!preview) {
           report.pages.push({ file, page: index + 1, status: 'skipped', error: '缺少官方逐页预览图' })
           await save(); continue
         }
         const before = messages.length
         try {
-          const referenceBytes = await preview.async('nodebuffer')
+          const referenceBytes = preview
           const reference = await decodeImage(referenceBytes)
           if (reference.width * reference.height > 16_777_216) throw new Error('预览超过 1600 万像素，跳过以限制内存')
           await page.setViewportSize({ width: reference.width, height: reference.height })
