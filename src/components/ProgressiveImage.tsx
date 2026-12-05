@@ -3,7 +3,7 @@ import type { ImgHTMLAttributes } from 'react'
 import { Button } from 'antd'
 
 /** 保持原有布局与元素实例；仅重试失败的云图片请求。 */
-export function ProgressiveImage({ src, style, ...props }: ImgHTMLAttributes<HTMLImageElement>) {
+export function ProgressiveImage({ src, style, onLoad, ...props }: ImgHTMLAttributes<HTMLImageElement>) {
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [attempt, setAttempt] = useState(0)
   const [showLoading, setShowLoading] = useState(false)
@@ -25,7 +25,7 @@ export function ProgressiveImage({ src, style, ...props }: ImgHTMLAttributes<HTM
     return () => clearTimeout(timer)
   }, [cloud, state, url])
   return <>
-    <img {...props} ref={image} src={url} style={style} onLoad={() => setState('ready')} onError={() => {
+    <img {...props} ref={image} src={url} style={style} onLoad={event => { setState('ready'); onLoad?.(event) }} onError={() => {
       setState('error')
       if (cloud) console.warn(`[CloudLoading] image-failed src=${src} attempt=${attempt}`)
     }} />

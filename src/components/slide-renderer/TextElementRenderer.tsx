@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { TextElement } from '../../enbx/parser'
 import { buildFontFamily } from '../../text/font-utils'
 import {
@@ -65,7 +66,9 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
    * 经验偏移把整行字形上移，使其落到官方的基线位置（不改变行盒占位，后续行距不变）。
    */
   const getWpfLineBox = (line: TextElement['textLines'][number]) => {
-    if (!line.fixedLineSpacing || line.fixedLineSpacing <= 0) return undefined
+    const lineHeightPx = getLineHeightPx(line)
+    const isFixed = Boolean(line.fixedLineSpacing && line.fixedLineSpacing > 0)
+    if (!lineHeightPx || (!isFixed && !line.lineSpacing)) return undefined
     let fontLineHeight = 0
     let maxFontSizePx = 0
     for (const run of line.textRuns) {
@@ -78,17 +81,19 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
       maxFontSizePx = Math.max(maxFontSizePx, size)
     }
     if (fontLineHeight <= 0) return undefined
-    const lineHeightPx = line.fixedLineSpacing * scale
     const renderLineSpace = lineHeightPx - fontLineHeight
-    // 实测拟合：Chromium 与官方 0.8/0.2 分配之间的整行偏移量。
-    // 当 FixedLineSpacing 小于字形框（renderLineSpace ≤ 0）时官方是向上溢出，
-    // 浏览器自然排布已与官方一致，不能再下移/上移。
-    const baselineShift = renderLineSpace > 0
-      ? Math.max(0, -0.3 * renderLineSpace + 0.241 * maxFontSizePx + 0.2)
-      : 0
-    return { lineHeightPx, fontLineHeight, renderLineSpace, baselineShift }
+    // 官方把字形框从行顶下移 0.8 × RenderLineSpace；Chromium 把剩余空间上下均分
+    // （各 0.5），因此默认位置比官方高 0.3 × RenderLineSpace。
+    // 固定行距另叠加字号相关的经验项（实测拟合），LineSpacing 分支直接用理论值。
+    // 返回值为整行的 CSS `top` 偏移，正值向下。
+    const lineOffsetPx = isFixed
+      ? (renderLineSpace > 0
+        ? -Math.max(0, -0.3 * renderLineSpace + 0.241 * maxFontSizePx + 0.2)
+        : 0)
+      : (renderLineSpace > 0 ? 0.3 * renderLineSpace : 0)
+    return { lineHeightPx, fontLineHeight, renderLineSpace, lineOffsetPx }
   }
-  const justifyContent = (() => {
+  const justifyContentBase = (() => {
     switch (element.verticalTextAlignment) {
       case 'Center':
         return 'center'
@@ -131,6 +136,27 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
     1
   )
   const availableHeight = Math.max(mainHeight - containerPadding * 2, 0)
+  // 内容高于文本框时，Chromium 的 `justify-content: center` 会把溢出量均分到上下两侧，
+  // 而官方的 TextBlock 从内边距顶部开始排版（只向下溢出），因此必须改为顶部对齐。
+  // 换行由浏览器决定（原生课件不提供每行换行结果），只能渲染后实测子元素总高。
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [contentOverflows, setContentOverflows] = useState(false)
+  useLayoutEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    const style = getComputedStyle(container)
+    const paddingTop = parseFloat(style.paddingTop) || 0
+    const paddingBottom = parseFloat(style.paddingBottom) || 0
+    const available = container.clientHeight - paddingTop - paddingBottom
+    const total = Array.from(container.children).reduce((sum, child) => {
+      const childStyle = getComputedStyle(child)
+      return sum + child.getBoundingClientRect().height
+        + (parseFloat(childStyle.marginTop) || 0)
+        + (parseFloat(childStyle.marginBottom) || 0)
+    }, 0)
+    setContentOverflows(total > available + 0.5)
+  }, [element, scale])
+  const justifyContent = contentOverflows ? 'flex-start' : justifyContentBase
   const contentTopOffset = (() => {
     if (element.sizeToContent !== 'Manual' || availableHeight <= contentHeight) {
       return element.verticalTextAlignment === 'Top' ? textTopPadding : containerPadding
@@ -194,6 +220,15 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
         const lineHeightPx = getLineHeightPx(line)
         const explicitVisualLineCount = line.lines?.length ?? 0
         const wpfLineBox = getWpfLineBox(line)
+        // 行盒中的「strut」默认取父容器的 16px 字号。多字号混排时（如 16px 容器内
+        // 24px run），不同字号的 half-leading 不同，按基线对齐后整行会被撑高约 3px。
+        // 官方按该行最大字号计算行高，这里让 strut 与最大 run 同字体同字号。
+        const strutRun = getMaxFontRun(line)
+        const strutFontSize = strutRun
+          ? (strutRun.variants === 'Subscript' || strutRun.variants === 'Superscript'
+            ? strutRun.fontSize * 0.7
+            : strutRun.fontSize) * scale
+          : undefined
         // 浏览器会在 line-height 之上再叠加字体外部行距，导致实际行高偏大；官方按
         // LineSpacing 计算出的行高是精确值，因此对已知换行结果显式锁定行盒高度。
         const explicitLineHeight = lineHeightPx !== null && explicitVisualLineCount === 1
@@ -205,11 +240,16 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
             style={{
               width: '100%',
               position: 'relative',
-              top: wpfLineBox ? -wpfLineBox.baselineShift : undefined,
+              top: wpfLineBox ? wpfLineBox.lineOffsetPx : undefined,
               height: explicitLineHeight,
               paddingLeft: basePaddingLeft + alignmentPaddingLeft,
               paddingRight: alignmentPaddingRight,
               textAlign: alignment,
+              fontFamily: buildFontFamily(strutRun?.fontFamily),
+              fontSize: strutFontSize,
+              fontStyle: strutRun?.fontStyle,
+              fontWeight: strutRun?.fontWeight,
+              fontSynthesis: 'style weight',
               lineHeight: getLineHeight(line),
               whiteSpace: enableAutoWrap ? 'pre-wrap' : 'nowrap',
               wordBreak: enableAutoWrap ? 'break-word' : 'keep-all',
@@ -342,6 +382,7 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
       }}
     >
       <div
+        ref={containerRef}
         style={{
           position: 'absolute',
           left: 0,
