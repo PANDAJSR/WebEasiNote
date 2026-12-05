@@ -14,6 +14,7 @@ import type { PlaybackSelection } from '../viewer/usePlaybackSelection'
 import { useActivityPlayback } from '../viewer/activities/useActivityPlayback'
 import { ActivityControls } from './activities/ActivityControls'
 import { ActivityOverlays } from './activities/ActivityOverlays'
+import { QuestionActivityChrome } from './activities/QuestionChrome'
 import { AnnotationSurface } from './annotation/AnnotationSurface'
 interface SlideRendererProps {
   slide: SlideData
@@ -387,6 +388,10 @@ export function SlideRenderer({
             <EditSelectionBox element={selectedElement} handles={selectedResizeHandles} onResize={handleResizeHandleMouseDown} />
           )
         })()}
+        {isEditMode && slide.activities?.map(definition => {
+          const chrome = definition.choice || definition.judge
+          return chrome ? <QuestionActivityChrome key={definition.id} title={chrome.title} interval={chrome.interval} /> : null
+        })}
         {!isEditMode && !interacting && slideIndex === currentIndex && <ActivityOverlays slide={slide} resourceMap={resourceMap} scale={scale} />}
       </div>
       {!isEditMode && playbackSelection?.enabled && <PlaybackSelectionOverlay key={`${slide.id}:${annotation?.epoch ?? 0}`}

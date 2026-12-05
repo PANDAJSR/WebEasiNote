@@ -3,6 +3,9 @@ import { parseSlideElements } from '../slide-elements-parser'
 
 export interface JudgeConfig { title: string; interval: number }
 
+/** 选择题与判断题共用同一套活动主题横幅（Theme + Interval）。 */
+export type ChoiceConfig = JudgeConfig
+
 /** 题目数据独立于课件元素；局部 ID 只用于放映会话，不冒充资源 ID。 */
 export interface ActivityOption {
   id: string
@@ -156,24 +159,28 @@ function fromJson(key: string, config: Element): ActivityQuestion[] {
 }
 
 /** 任何题目无效时关闭整个活动，避免部分题目被静默丢弃。 */
-export function parseQuestionConfig(key: string, config: Element): { questions: ActivityQuestion[]; judge?: JudgeConfig; diagnostics: string[] } {
+export function parseQuestionConfig(key: string, config: Element): {
+  questions: ActivityQuestion[]; judge?: JudgeConfig; choice?: ChoiceConfig; diagnostics: string[]
+} {
   try {
     if (key === 'GroupCompetition') throw new Error('分组竞争的下落、连击、计时和素材关联规则暂未实现')
     if (key !== 'Choice' && key !== 'Judge') throw new Error(`未支持的题目玩法 ${key}`)
     const questions = config.children.length || config.localName !== 'Config'
       ? fromXml(key, config) : fromJson(key, config)
     if (!questions.length) throw new Error('题目列表为空')
-    if (key === 'Judge') {
-      const root = config.localName === 'JudgeConfig' ? config : child(config, 'JudgeConfig') || config
-      const json = config.children.length ? undefined : record(JSON.parse(config.textContent || ''))
-      const rawInterval = json ? json.Interval : child(root, 'Interval')?.textContent
-      if (rawInterval != null && typeof rawInterval !== 'number' && typeof rawInterval !== 'string') throw new Error('判断题计时 Interval 无效')
-      const interval = rawInterval == null ? 7000 : Number(rawInterval)
-      if (!Number.isFinite(interval) || interval <= 0) throw new Error('判断题计时 Interval 无效')
-      const title = json ? json.Theme : child(root, 'Theme')?.textContent
-      return { questions, judge: { title: typeof title === 'string' ? title : '', interval }, diagnostics: [] }
+    const isJudge = key === 'Judge'
+    const rootName = isJudge ? 'JudgeConfig' : 'ChoiceActivityConfig'
+    const root = config.localName === rootName ? config : child(config, rootName) || config
+    const json = config.children.length ? undefined : record(JSON.parse(config.textContent || ''))
+    const rawInterval = json ? json.Interval : child(root, 'Interval')?.textContent
+    if (rawInterval != null && typeof rawInterval !== 'number' && typeof rawInterval !== 'string') {
+      throw new Error(`${isJudge ? '判断题' : '选择题'}计时 Interval 无效`)
     }
-    return { questions, diagnostics: [] }
+    const interval = rawInterval == null ? (isJudge ? 7000 : 15000) : Number(rawInterval)
+    if (!Number.isFinite(interval) || interval <= 0) throw new Error(`${isJudge ? '判断题' : '选择题'}计时 Interval 无效`)
+    const title = json ? json.Theme : child(root, 'Theme')?.textContent
+    const theme = { title: typeof title === 'string' ? title : '', interval }
+    return isJudge ? { questions, judge: theme, diagnostics: [] } : { questions, choice: theme, diagnostics: [] }
   } catch (error) {
     return { questions: [], diagnostics: [error instanceof Error ? error.message : '题目配置无效'] }
   }
