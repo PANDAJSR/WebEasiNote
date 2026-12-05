@@ -218,7 +218,8 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
   const renderTextContent = () => (
     <>
       {textLines.map((line, lineIndex) => {
-        const alignment = line.textAlignment.toLowerCase() as 'left' | 'center' | 'right'
+        const alignment = line.textAlignment.toLowerCase() as 'left' | 'center' | 'right' | 'justify'
+        const isJustify = alignment === 'justify'
         const basePaddingLeft = (line.marginLeft || 0) * scale
         const alignmentPaddingLeft = 0
         const alignmentPaddingRight = 0
@@ -250,7 +251,11 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
               height: explicitLineHeight,
               paddingLeft: basePaddingLeft + alignmentPaddingLeft,
               paddingRight: alignmentPaddingRight,
-              textAlign: alignment,
+              textAlign: isJustify ? 'justify' : alignment,
+              // 官方 WPF 的 Justify 会把最后一行（含单行）也拉伸到整行宽度，并按字符
+              // 分配间距；CSS 默认只两端对齐非末行，需要显式打开末行与字符级对齐。
+              textAlignLast: isJustify ? 'justify' : undefined,
+              textJustify: isJustify ? 'inter-character' : undefined,
               fontFamily: buildFontFamily(strutRun?.fontFamily),
               fontSize: strutFontSize,
               fontStyle: strutRun?.fontStyle,
