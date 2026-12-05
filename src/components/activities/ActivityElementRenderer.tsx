@@ -22,9 +22,14 @@ export function ActivityElementRenderer({ element, scale, resourceMap, slideInde
     {image && <img src={image} alt='' draggable={false} style={{ ...styles.image,
       objectFit: element.background?.type === 'image' && element.background.stretch === 'Uniform' ? 'contain' : 'fill',
       opacity: element.background?.opacity ?? 1, borderRadius: 'inherit' }} />}
-    {!element.contents.length && element.text && <TextElementRenderer scale={scale}
-      element={borderInset ? { ...element.text,
-        x: element.text.x - borderInset, y: element.text.y - borderInset } : element.text} />}
+    {!element.contents.length && element.text && (() => {
+      // 官方按元素宽度水平居中文本块；部分活动项保存的 text.x 并不对称
+      // （例如 B06 第 4 页右侧 330 宽项 text.x=15、text.width=310），直接使用会整体右移。
+      const textWidth = element.text.width ?? element.width
+      const x = (element.width - textWidth) / 2 - borderInset
+      return <TextElementRenderer scale={scale}
+        element={borderInset || x !== element.text.x ? { ...element.text, x, y: element.text.y - borderInset } : element.text} />
+    })()}
     {element.contents.slice(0, 1).map(content => {
       // 官方旧 Contents 只取首个元素，重置其坐标并逐轴限制到活动框尺寸。
       const width = Math.min(content.width, element.width)
