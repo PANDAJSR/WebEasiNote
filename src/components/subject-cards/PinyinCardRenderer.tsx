@@ -29,7 +29,9 @@ function PinyinSyllable({ info, active, resourceMap, sentence, initiallyExpanded
         </span>
       </div>
       <div style={{ ...styles.footer, height: 24, position: 'relative' }}>
-        {!sentence && <button type="button" disabled style={styles.button} title="课件未包含笔画数据">笔画</button>}
+        {!sentence && <button type="button" disabled
+          style={{ ...styles.button, color: '#c9ccd2', borderColor: '#eceef3', cursor: 'default' }}
+          title="课件未包含笔画数据">笔画</button>}
         <button type="button" style={{ ...styles.button, width: sentence ? 64 : 60, color: expanded ? brand : '#626773' }}
           disabled={!active || tones.length === 0} aria-label={`${info.pinyin} 的声调`} aria-expanded={sentence ? popup : expanded}
           onClick={() => sentence ? setPopup(value => !value) : setExpanded(value => !value)}>声调{sentence ? ' ▾' : ''}</button>

@@ -82,7 +82,7 @@ export function HanziStrokeDisplay({ character, active, children }: {
         return <button key={mode} type="button" disabled={disabled}
           title={title} aria-label={`${character} ${mode === 'auto' ? '连续' : '分步'}`} onClick={() => handlePlay(mode)}
           style={{ ...styles.button, width: 42, height: 26,
-            ...(disabled ? { color: '#c9ccd2', borderColor: '#eceef3', cursor: 'default' } : {}) }}>
+            ...(disabled ? { cursor: 'default' } : {}) }}>
           {mode === 'auto' ? '连续' : '分步'}</button>
       })}
     </div>
