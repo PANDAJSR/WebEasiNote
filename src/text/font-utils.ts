@@ -1,3 +1,5 @@
+import { resolveSeewoFallbackFontName } from './font-fallback'
+
 const GENERIC_FAMILIES = new Set([
   'serif',
   'sans-serif',
@@ -128,12 +130,42 @@ export function isFontFamilyMissing(fontFamily?: string): boolean {
 }
 
 /**
- * 构建字体族字符串，优先使用文件字体，其次尝试常见别名，最后回退到通用 sans-serif
+ * 官方字体回退链：缺失字体按 `FontNameManager.GetFallbackFontName` 逐级回退。
+ * 浏览器不会套用官方的回退表，会把缺字交给默认 sans-serif，全角标点的字宽因此不同。
+ * 这里把官方回退字体显式追加到 font-family 末尾；首选字体存在时浏览器仍用首选。
+ */
+function officialFallbackNames(fontFamily?: string): string[] {
+  const raw = (fontFamily || '').trim()
+  if (!raw) return []
+  let current = raw.includes('#') ? raw.slice(raw.lastIndexOf('#') + 1).trim() : raw
+  if (!current) return []
+
+  const names: string[] = []
+  const seen = new Set<string>([normalizeFontName(current)])
+  for (let depth = 0; depth < 6; depth += 1) {
+    const next = resolveSeewoFallbackFontName(current)
+    if (!next) break
+    const key = normalizeFontName(next)
+    if (seen.has(key)) break
+    seen.add(key)
+    names.push(next)
+    current = next
+  }
+  return names
+}
+
+/**
+ * 构建字体族字符串，优先使用文件字体，其次尝试常见别名，再按官方回退表追加回退字体，
+ * 最后回退到通用 sans-serif
  */
 export function buildFontFamily(fontFamily?: string): string | undefined {
   const candidates = resolveFontCandidates(fontFamily)
   if (candidates.length === 0) return undefined
-  const families = [...candidates, 'sans-serif']
+  const fallbackFamilies = officialFallbackNames(fontFamily).flatMap(name => [
+    name,
+    ...(fontAliasMap[name] || [])
+  ])
+  const families = [...candidates, ...fallbackFamilies, 'sans-serif']
   const uniqueFamilies = Array.from(new Set(families))
 
   return uniqueFamilies

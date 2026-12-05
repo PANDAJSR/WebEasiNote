@@ -1,7 +1,10 @@
 import type { CSSProperties } from 'react'
 import type { TextElement } from '../../enbx/parser'
 import { buildFontFamily } from '../../text/font-utils'
-import { convertSeewoLineSpacingToFontMultiplier } from '../../text/line-spacing'
+import {
+  convertSeewoLineSpacingToFontMultiplier,
+  resolveWpfRenderingFontLineSpacing
+} from '../../text/line-spacing'
 import {
   buildTextGradient,
   getShadowStyle,
@@ -52,6 +55,38 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
   const getLineHeight = (line: TextElement['textLines'][number]): string => {
     const lineHeightPx = getLineHeightPx(line)
     return lineHeightPx === null ? 'normal' : `${lineHeightPx}px`
+  }
+  /**
+   * 官方 `HorizontalParagraph.AdaptLineSpace` 把每行字形框整体下移 `0.8 × RenderLineSpace`，
+   * 再在行尾留 `0.2 × RenderLineSpace`；行高 = 字形框高 + RenderLineSpace。
+   *
+   * Chromium 的 `line-height` 却把剩余空间均分（上下各 0.5），因此同样的行高下浏览器
+   * 会把文字画得比官方低若干像素。这里按官方字形框行高算出 `renderLineSpace`，再用
+   * 经验偏移把整行字形上移，使其落到官方的基线位置（不改变行盒占位，后续行距不变）。
+   */
+  const getWpfLineBox = (line: TextElement['textLines'][number]) => {
+    if (!line.fixedLineSpacing || line.fixedLineSpacing <= 0) return undefined
+    let fontLineHeight = 0
+    let maxFontSizePx = 0
+    for (const run of line.textRuns) {
+      if (!run.text || run.text.replace(/[\r\n]/g, '').length === 0) continue
+      const size = (run.variants === 'Subscript' || run.variants === 'Superscript'
+        ? run.fontSize * 0.7
+        : run.fontSize) * scale
+      const ratio = resolveWpfRenderingFontLineSpacing(run.fontFamily)
+      fontLineHeight = Math.max(fontLineHeight, size * ratio)
+      maxFontSizePx = Math.max(maxFontSizePx, size)
+    }
+    if (fontLineHeight <= 0) return undefined
+    const lineHeightPx = line.fixedLineSpacing * scale
+    const renderLineSpace = lineHeightPx - fontLineHeight
+    // 实测拟合：Chromium 与官方 0.8/0.2 分配之间的整行偏移量。
+    // 当 FixedLineSpacing 小于字形框（renderLineSpace ≤ 0）时官方是向上溢出，
+    // 浏览器自然排布已与官方一致，不能再下移/上移。
+    const baselineShift = renderLineSpace > 0
+      ? Math.max(0, -0.3 * renderLineSpace + 0.241 * maxFontSizePx + 0.2)
+      : 0
+    return { lineHeightPx, fontLineHeight, renderLineSpace, baselineShift }
   }
   const justifyContent = (() => {
     switch (element.verticalTextAlignment) {
@@ -158,6 +193,7 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
         const hasRenderableText = line.textRuns.some(run => run.text.replace(/[\r\n]/g, '').length > 0)
         const lineHeightPx = getLineHeightPx(line)
         const explicitVisualLineCount = line.lines?.length ?? 0
+        const wpfLineBox = getWpfLineBox(line)
         // 浏览器会在 line-height 之上再叠加字体外部行距，导致实际行高偏大；官方按
         // LineSpacing 计算出的行高是精确值，因此对已知换行结果显式锁定行盒高度。
         const explicitLineHeight = lineHeightPx !== null && explicitVisualLineCount === 1
@@ -169,6 +205,7 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
             style={{
               width: '100%',
               position: 'relative',
+              top: wpfLineBox ? -wpfLineBox.baselineShift : undefined,
               height: explicitLineHeight,
               paddingLeft: basePaddingLeft + alignmentPaddingLeft,
               paddingRight: alignmentPaddingRight,
