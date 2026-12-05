@@ -204,7 +204,10 @@ test('表格：内边距 = max(CellHPadding,24)/2，TextMargin 扩展逐格覆�
   assert.deepEqual(withMargin.rows[0][0].textMargin, { left: 12.8, top: 12, right: 12.8, bottom: 12 })
 
   const markup = renderToStaticMarkup(<TableRenderer element={withMargin as any} scale={2} />)
-  assert.ok(markup.includes('padding:24px 25.6px 24px 25.6px'), markup)
+  assert.ok(markup.includes('left:25.6px'), markup)
+  assert.ok(markup.includes('right:25.6px'), markup)
+  assert.ok(markup.includes('top:24px'), markup)
+  assert.ok(!markup.includes('padding:24px 25.6px 24px 25.6px'), markup)
 
   const plain = parseTableElement(parse(`<Table>
     <Id>t2</Id><X>0</X><Y>0</Y><Width>200</Width><Height>60</Height>
@@ -215,5 +218,7 @@ test('表格：内边距 = max(CellHPadding,24)/2，TextMargin 扩展逐格覆�
   assert.equal(plain.cellHPadding, 24)
   assert.equal(plain.cellVPadding, 24)
   const plainMarkup = renderToStaticMarkup(<TableRenderer element={plain as any} scale={2} />)
-  assert.ok(plainMarkup.includes('padding:24px 24px'), plainMarkup)
+  assert.ok(plainMarkup.includes('left:24px'), plainMarkup)
+  assert.ok(plainMarkup.includes('right:24px'), plainMarkup)
+  assert.ok(plainMarkup.includes('justify-content:center'), plainMarkup)
 })

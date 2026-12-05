@@ -37,33 +37,77 @@ function getRunColor(run: TextRun): string {
   return run.color
 }
 
+function getCellMaxRun(line: TextLine): TextRun | undefined {
+  return line.textRuns.reduce(
+    (max, run) => (run.fontSize > max.fontSize ? run : max),
+    line.textRuns[0]
+  )
+}
+
 function getCellLineHeight(line: TextLine, scale: number): number | null {
   if (line.fixedLineSpacing && line.fixedLineSpacing > 0) {
     return line.fixedLineSpacing * scale
   }
-  const maxRun = line.textRuns.reduce(
-    (max, run) => (run.fontSize > max.fontSize ? run : max),
-    line.textRuns[0]
-  )
+  const maxRun = getCellMaxRun(line)
   if (!maxRun) return null
   const multiplier = convertSeewoLineSpacingToFontMultiplier(line.lineSpacing, maxRun)
   return multiplier ? maxRun.fontSize * scale * multiplier : null
 }
 
-function renderCellContent(element: TableElement, rowIndex: number, cellIndex: number, scale: number) {
+function renderCellContent(
+  element: TableElement,
+  rowIndex: number,
+  cellIndex: number,
+  scale: number,
+  insets: { left: number; right: number; top: number; bottom: number }
+) {
   const cell = element.rows[rowIndex][cellIndex]
+  // 官方单元格的文本区在固定行高内垂直居中，内容超高时向上下两侧溢出。
+  // 若让内容参与 <td> 流式布局，CSS 表格行会被内容撑高，文字整体下沉。
+  // 因此内容绝对定位，行高始终等于 XML 保存的 Height。
+  const contentStyle: CSSProperties = {
+    position: 'absolute',
+    left: insets.left,
+    right: insets.right
+  }
+  if (cell.verticalAlignment === 'Top') {
+    contentStyle.top = insets.top
+  } else if (cell.verticalAlignment === 'Bottom') {
+    contentStyle.bottom = insets.bottom
+  } else {
+    contentStyle.top = insets.top
+    contentStyle.bottom = insets.bottom
+    contentStyle.display = 'flex'
+    contentStyle.flexDirection = 'column'
+    contentStyle.justifyContent = 'center'
+  }
   return (
-    <div>
+    <div style={contentStyle}>
       {cell.textLines.map((line, lineIndex) => {
         // 单元格 LineProperty 记录了官方换行位置；按它切片才能与官方一致地多行显示。
         const visualLines = sliceLineRunsByLineProperties(line.textRuns, line.lines)
         const isMultiLine = visualLines.length > 1
         const lineHeightPx = getCellLineHeight(line, scale)
+        // 表格单元格里字号较大而固定行距较小，Chromium 会用 block 自身的 strut
+        // 与行内字形共同撑高行盒（实测每行多出约 8px）。显式指定高度并让 strut
+        // 使用该行最大字号 run 的字体，行高才能与官方一致。
+        const maxRun = getCellMaxRun(line)
+        const lineBoxStyle: CSSProperties = maxRun
+          ? {
+              fontFamily: buildFontFamily(maxRun.fontFamily),
+              fontSize: maxRun.fontSize * scale
+            }
+          : {}
+        if (lineHeightPx !== null) {
+          lineBoxStyle.height = lineHeightPx
+          lineBoxStyle.lineHeight = `${lineHeightPx}px`
+        } else {
+          lineBoxStyle.lineHeight = '1.2'
+        }
         return (
           <div
             key={`${lineIndex}`}
             style={{
-              marginBottom: lineIndex === cell.textLines.length - 1 ? 0 : 2 * scale,
               textAlign: getTextAlign(line.textAlignment)
             }}
           >
@@ -71,8 +115,11 @@ function renderCellContent(element: TableElement, rowIndex: number, cellIndex: n
               <div
                 key={`${lineIndex}-${visualIndex}`}
                 style={{
-                  display: isMultiLine ? 'block' : 'inline',
-                  lineHeight: lineHeightPx ? `${lineHeightPx}px` : '1.2',
+                  // 每行都必须是 block：若用 inline，外层行盒会叠加行内盒的
+                  // 垂直对齐额外高度（实测每行多出约 8px），表格正文因此逐行下沉。
+                  // height 再锁定一次，避免行内字体度量把行盒撑高、逐行累积偏移。
+                  ...lineBoxStyle,
+                  display: 'block',
                   whiteSpace: isMultiLine ? 'pre' : 'normal'
                 }}
               >
@@ -169,14 +216,6 @@ export function TableRenderer({ element, scale }: TableRendererProps) {
                 {row.map((cell, cellIndex) => {
                   if (cell.hMerged || cell.vMerged) return null
                   const cellBg = cell.background || rowFillColor
-                  const vertAlign = cell.verticalAlignment === 'Top'
-                    ? 'top'
-                    : cell.verticalAlignment === 'Bottom'
-                      ? 'bottom'
-                      : 'middle'
-                  const cellPadding = cell.textMargin
-                    ? `${cell.textMargin.top * scale}px ${cell.textMargin.right * scale}px ${cell.textMargin.bottom * scale}px ${cell.textMargin.left * scale}px`
-                    : `${vPadding}px ${hPadding}px`
 
                   return (
                     <td
@@ -184,14 +223,19 @@ export function TableRenderer({ element, scale }: TableRendererProps) {
                       rowSpan={cell.rowSpan}
                       colSpan={cell.columnSpan}
                       style={{
+                        position: 'relative',
                         border: `${Math.max(1, element.strokeThickness * scale)}px solid ${element.strokeColor}`,
-                        padding: cellPadding,
+                        padding: 0,
                         backgroundColor: cellBg,
-                        verticalAlign: vertAlign,
                         whiteSpace: 'nowrap'
                       }}
                     >
-                      {renderCellContent(element, rowIndex, cellIndex, scale)}
+                      {renderCellContent(element, rowIndex, cellIndex, scale, {
+                        left: cell.textMargin ? cell.textMargin.left * scale : hPadding,
+                        right: cell.textMargin ? cell.textMargin.right * scale : hPadding,
+                        top: cell.textMargin ? cell.textMargin.top * scale : vPadding,
+                        bottom: cell.textMargin ? cell.textMargin.bottom * scale : vPadding
+                      })}
                     </td>
                   )
                 })}
