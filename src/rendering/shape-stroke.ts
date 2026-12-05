@@ -196,8 +196,10 @@ export function resolveShapeStroke(input: {
   let width = rawThickness >= 0 && rawThickness <= 100 ? rawThickness : 0
 
   const lineType = normalizeKey(input.lineType) || 'none'
-  if (lineType === 'none' && input.closed) {
-    // 官方：LineType.None + 闭合图形 → StrokeThickness = 0
+  const hasExplicitDashes = Boolean(pen.dashes && pen.dashes.length > 0)
+  if (lineType === 'none' && input.closed && !hasExplicitDashes) {
+    // 官方：LineType.None + 闭合图形 → StrokeThickness = 0。
+    // 但若 PenSetting 仍带有显式虚线样式，官方会按虚线画笔绘制（基准 B03 第三形状）。
     width = 0
   }
 
