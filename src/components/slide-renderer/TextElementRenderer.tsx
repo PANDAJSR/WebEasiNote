@@ -16,6 +16,16 @@ import { TextMarkerSpan } from './TextMarkerSpan'
 import { measureRunWidth, sliceLineRunsByLineProperties } from './text-layout-utils'
 import { RuledPaperRenderer } from './RuledPaperRenderer'
 
+/**
+ * 官方把上/下标整段 run 缩到 FontSize 的一半（实测 B02：30px → 15px，
+ * 整行宽度 133px 与 0.5 倍完全吻合），而不是常见的 0.7 倍。
+ */
+const SCRIPT_VARIANT_SCALE = 0.5
+
+/** 相对脚本字号，官方上标在 Chromium super 之上还需再抬高 1.2×，下标再压低 0.2×。 */
+const SCRIPT_SUPER_EXTRA_EM = 1.2
+const SCRIPT_SUB_EXTRA_EM = 0.2
+
 export function TextElementRenderer({ element, scale }: { element: TextElement; scale: number }) {
   const contentScale = element.playbackContentScale || 1
   // 同时放大字号、行距、段落间距、内边距、边框和效果，避免只改变文本框而重新排版。
@@ -79,7 +89,7 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
     for (const run of line.textRuns) {
       if (!run.text || run.text.replace(/[\r\n]/g, '').length === 0) continue
       const size = (run.variants === 'Subscript' || run.variants === 'Superscript'
-        ? run.fontSize * 0.7
+        ? run.fontSize * SCRIPT_VARIANT_SCALE
         : run.fontSize) * scale
       const ratio = resolveWpfRenderingFontLineSpacing(run.fontFamily)
       fontLineHeight = Math.max(fontLineHeight, size * ratio)
@@ -233,7 +243,7 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
         const strutRun = getMaxFontRun(line)
         const strutFontSize = strutRun
           ? (strutRun.variants === 'Subscript' || strutRun.variants === 'Superscript'
-            ? strutRun.fontSize * 0.7
+            ? strutRun.fontSize * SCRIPT_VARIANT_SCALE
             : strutRun.fontSize) * scale
           : undefined
         // 浏览器会在 line-height 之上再叠加字体外部行距，导致实际行高偏大；官方按
@@ -310,19 +320,27 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
                     {vLineIdx === 0 && shouldRenderMarkerInFirstLine && (
                       <TextMarkerSpan marker={marker!} line={line} scale={scale} />
                     )}
-                    {vLine.runs.map((run, runIndex) => (
+                    {vLine.runs.map((run, runIndex) => {
+                      const isScript = run.variants === 'Subscript' || run.variants === 'Superscript'
+                      const runFontSizePx = (isScript ? run.fontSize * SCRIPT_VARIANT_SCALE : run.fontSize) * scale
+                      // 官方上/下标除了缩到 0.5 倍，基线移动量也比 Chromium 的 super/sub 更大：
+                      // 实测 B02 上标还需再抬高约 1.2×脚本字号，下标再压低约 0.2×脚本字号。
+                      const scriptShiftPx = isScript
+                        ? (run.variants === 'Superscript' ? -SCRIPT_SUPER_EXTRA_EM : SCRIPT_SUB_EXTRA_EM) * runFontSizePx
+                        : 0
+                      return (
                       <span
                         key={runIndex}
                         style={{
                           fontFamily: buildFontFamily(run.fontFamily),
-                          fontSize: (run.variants === 'Subscript' || run.variants === 'Superscript' ? run.fontSize * 0.7 : run.fontSize) * scale,
+                          fontSize: runFontSizePx,
                           fontStyle: run.fontStyle,
                           fontWeight: run.fontWeight,
                           fontSynthesis: 'style weight',
                           letterSpacing: getSyntheticBoldLetterSpacingPx(
                             run.fontFamily,
                             run.fontWeight,
-                            (run.variants === 'Subscript' || run.variants === 'Superscript' ? run.fontSize * 0.7 : run.fontSize) * scale
+                            runFontSizePx
                           ),
                           color: buildTextGradient(run) ? 'transparent' : run.color,
                           backgroundImage: buildTextGradient(run),
@@ -341,6 +359,8 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
                           textEmphasis: run.emphasisMark ? 'filled circle' : undefined,
                           WebkitTextEmphasis: run.emphasisMark ? 'filled circle' : undefined,
                           verticalAlign: run.variants === 'Subscript' ? 'sub' : run.variants === 'Superscript' ? 'super' : undefined,
+                          position: isScript ? 'relative' : undefined,
+                          top: isScript ? scriptShiftPx : undefined,
                           textShadow: getShadowStyle(run, scale),
                           WebkitTextStrokeWidth: getTextStrokeStyle(run, scale).WebkitTextStrokeWidth,
                           WebkitTextStrokeColor: getTextStrokeStyle(run, scale).WebkitTextStrokeColor,
@@ -350,7 +370,8 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
                       >
                         {run.text}
                       </span>
-                    ))}
+                      )
+                    })}
                   </span>
                 ))
               })()
