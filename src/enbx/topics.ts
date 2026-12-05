@@ -26,7 +26,8 @@ function parseNodeStyle(node: Element, fallbackFill: string, fallbackStroke: str
 
 function parseTopicNode(nodeElement: Element, fallbackFill: string, fallbackStroke: string): TopicNode {
   const title = parseTitleStyle(getDirectChildElement(nodeElement, 'Title'))
-  const location = parsePoint(getDirectChildText(nodeElement, 'Location'))
+  const locationText = getDirectChildText(nodeElement, 'Location')
+  const location = parsePoint(locationText)
   const nodeStyle = parseNodeStyle(nodeElement, fallbackFill, fallbackStroke)
   const width = parseNumber(
     getDirectChildText(nodeElement, 'ContentWidth') ?? getDirectChildText(nodeElement, 'ActualContentWidth'),
@@ -53,7 +54,10 @@ function parseTopicNode(nodeElement: Element, fallbackFill: string, fallbackStro
     textLines: title.textLines,
     textAlignment: title.textAlignment,
     sizeToContent: title.sizeToContent,
+    arrangingType: title.arrangingType,
     location,
+    hasLocation: !!locationText && locationText.trim() !== '',
+    expanded: (getDirectChildText(nodeElement, 'Expanded') || 'True').trim().toLowerCase() !== 'false',
     contentWidth: width,
     contentHeight: height,
     fillColor: nodeStyle.fillColor,
@@ -148,6 +152,7 @@ export function parseTopicElement(topicNode: Element): TopicElement | null {
       textLines: rootTitle.textLines,
       textAlignment: rootTitle.textAlignment,
       sizeToContent: rootTitle.sizeToContent,
+      arrangingType: rootTitle.arrangingType,
       contentWidth,
       contentHeight,
       fillColor: rootStyle.fillColor,

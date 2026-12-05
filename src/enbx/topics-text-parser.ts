@@ -241,6 +241,7 @@ interface ParsedTitleStyle {
   textColor: string
   textAlignment: 'Left' | 'Center' | 'Right'
   sizeToContent: 'Manual' | 'Height' | 'WidthAndHeight'
+  arrangingType: 'Horizontal' | 'Vertical' | 'Mongolian'
 }
 
 export function parseTitleStyle(titleNode: Element | null): ParsedTitleStyle {
@@ -252,7 +253,8 @@ export function parseTitleStyle(titleNode: Element | null): ParsedTitleStyle {
       fontSize: 24,
       textColor: '#000000',
       textAlignment: 'Center',
-      sizeToContent: 'Manual'
+      sizeToContent: 'Manual',
+      arrangingType: 'Horizontal'
     }
   }
 
@@ -261,6 +263,12 @@ export function parseTitleStyle(titleNode: Element | null): ParsedTitleStyle {
     sizeToContentRaw === 'WidthAndHeight' || sizeToContentRaw === 'Height'
       ? sizeToContentRaw
       : 'Manual'
+
+  const arrangingTypeRaw = (getDirectChildText(titleNode, 'ArrangingType') || 'Horizontal').trim()
+  const arrangingType: ParsedTitleStyle['arrangingType'] =
+    arrangingTypeRaw === 'Mongolian' || arrangingTypeRaw === 'Vertical'
+      ? arrangingTypeRaw
+      : 'Horizontal'
 
   const text =
     getDirectChildText(titleNode, 'Text')
@@ -347,6 +355,7 @@ export function parseTitleStyle(titleNode: Element | null): ParsedTitleStyle {
     fontSize: primaryRun.fontSize,
     textColor: primaryRun.color,
     textAlignment: normalizedTextAlignment,
-    sizeToContent
+    sizeToContent,
+    arrangingType
   }
 }

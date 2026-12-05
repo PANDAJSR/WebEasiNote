@@ -31,6 +31,7 @@ interface TopicNodeBoxProps {
   scale: number
   isRoot?: boolean
   level?: number
+  arrangingType?: 'Horizontal' | 'Vertical' | 'Mongolian'
 }
 
 export function TopicNodeBox({
@@ -48,7 +49,8 @@ export function TopicNodeBox({
   fontSize,
   scale,
   isRoot = false,
-  level = 1
+  level = 1,
+  arrangingType = 'Horizontal'
 }: TopicNodeBoxProps) {
   const resolvedLines = textLines.length > 0
     ? textLines
@@ -98,6 +100,75 @@ export function TopicNodeBox({
     ? Math.min(95, Math.max(20, (1 - reflectionDepth) * 100))
     : 0
   const estimatedTextHeight = estimateTextBlockSize(resolvedLines, title, fontSize).height * scale
+  const isVerticalArranging = arrangingType === 'Mongolian' || arrangingType === 'Vertical'
+
+  // 官方 `ArrangingType=Mongolian` 竖排：每个字符占一个行高，自上而下堆叠；
+  // 多个 `TextLine` 作为并列的列（从左到右）。列宽固定为行高，字符水平居中。
+  const renderVerticalContent = (): ReactNode => (
+    <>
+      {resolvedLines.map((line, lineIndex) => {
+        const runsWithText = line.textRuns.filter(run => run.text.replace(/[\r\n]/g, '').length > 0)
+        const columnAdvance = Math.max(
+          ...line.textRuns.map(run => run.fontSize || fontSize),
+          fontSize
+        ) * scale
+        return (
+          <div
+            key={lineIndex}
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              flex: '0 0 auto',
+              width: columnAdvance,
+              marginTop: (line.spaceBefore || 0) * scale,
+              marginBottom: (line.spaceAfter || 0) * scale
+            }}
+          >
+            {runsWithText.length > 0
+              ? runsWithText.map((run, runIndex) => {
+                const gradient = buildTextGradient(run)
+                const opacity = (run.opacity ?? 1) * (run.gradient?.opacity ?? 1)
+                const textStrokeStyle = getTextStrokeStyle(run, scale)
+                const advance = (run.fontSize || fontSize) * scale
+                const chars = Array.from(run.text.replace(/[\r\n]/g, ''))
+                return chars.map((ch, charIndex) => (
+                  <span
+                    key={`${runIndex}-${charIndex}`}
+                    style={{
+                      display: 'block',
+                      width: advance,
+                      height: advance,
+                      lineHeight: `${advance}px`,
+                      textAlign: 'center',
+                      whiteSpace: 'pre',
+                      fontFamily: buildFontFamily(run.fontFamily || fontFamily),
+                      fontSize: (run.fontSize || fontSize) * scale,
+                      fontStyle: run.fontStyle || 'normal',
+                      fontWeight: run.fontWeight || 'normal',
+                      fontSynthesis: 'style weight',
+                      color: gradient ? 'transparent' : (run.color || textColor),
+                      backgroundImage: gradient,
+                      backgroundClip: gradient ? 'text' : undefined,
+                      WebkitBackgroundClip: gradient ? 'text' : undefined,
+                      WebkitTextFillColor: gradient ? 'transparent' : undefined,
+                      opacity,
+                      textDecoration: run.decoration === 'Underline' ? 'underline' : 'none',
+                      textShadow: getShadowStyle(run, scale),
+                      WebkitTextStrokeWidth: textStrokeStyle.WebkitTextStrokeWidth,
+                      WebkitTextStrokeColor: textStrokeStyle.WebkitTextStrokeColor
+                    }}
+                  >
+                    {ch}
+                  </span>
+                ))
+              })
+              : <span style={{ display: 'block', height: columnAdvance }} />}
+          </div>
+        )
+      })}
+    </>
+  )
 
   const renderTextContent = (): ReactNode => (
     <>
@@ -227,8 +298,9 @@ export function TopicNodeBox({
           backgroundColor: fillColor,
           boxSizing: 'border-box',
           display: 'flex',
-          flexDirection: 'column',
+          flexDirection: isVerticalArranging ? 'row' : 'column',
           justifyContent: 'center',
+          alignItems: isVerticalArranging ? 'center' : undefined,
           // 官方节点外框在文本两侧留对称内边距：根节点 (55-2)/2，
           // 一级节点 (34-2)/2，更深层 (37-2)/2（`extra` 已包含 1px 边框）。
           // 文本因此天然居中；多行文本仍按各自 `TextAlignment` 对齐。
@@ -239,7 +311,7 @@ export function TopicNodeBox({
           overflow: 'visible'
         }}
       >
-        {renderTextContent()}
+        {isVerticalArranging ? renderVerticalContent() : renderTextContent()}
       </div>
 
       {hasReflection && (

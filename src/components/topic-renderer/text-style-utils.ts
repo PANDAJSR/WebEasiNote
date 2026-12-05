@@ -4,6 +4,8 @@ import { convertSeewoLineSpacingToFontMultiplier, convertSeewoLineSpacingToMulti
 import type { TextLine } from '../../types'
 
 const TOPIC_TEXT_LINE_HEIGHT = 1.1
+// 官方竖排节点：列宽（横向厚度）= 行高 + 10，与横排节点的行高 + 10 对称。
+const TOPIC_VERTICAL_THICKNESS_PADDING = 10
 
 function estimateSingleLineTextWidth(text: string, fontSize: number): number {
   let widthEm = 0
@@ -60,6 +62,59 @@ function estimateLineHeight(line: TextLine, fallbackFontSize: number): number {
     fontStyle: maxRun?.fontStyle
   })
   return multiplier ? fontSize * multiplier : fontSize * TOPIC_TEXT_LINE_HEIGHT
+}
+
+/** 单行行高的数值（px），横排的行距与竖排的字符步进共用。 */
+export function resolveLineHeightPx(line: TextLine, fallbackFontSize: number): number {
+  return estimateLineHeight(line, fallbackFontSize)
+}
+
+/**
+ * 官方 `ArrangingType=Mongolian`（竖排）文本块尺寸：
+ * - 宽度 = 单列横向厚度（字体 + 内边距）
+ * - 高度 = 字符自上而下累加
+ * 实测（40px 华文中宋）：字符步进等于字号 40px；`ContentHeight` 为
+ * `字数 × 字号 + 上下内边距`（根节点约 +22，其他约 +10）。
+ * 官方保存的 `ContentWidth/ContentHeight` 与渲染结果一致，优先使用。
+ */
+export function estimateVerticalTextBlockSize(
+  textLines: TextLine[],
+  fallbackText: string,
+  fallbackFontSize: number
+): { width: number; height: number } {
+  if (textLines.length === 0) {
+    const lines = fallbackText.split(/\r\n|\r|\n/)
+    const longest = Math.max(...lines.map(line => Array.from(line).length), 0)
+    return {
+      width: fallbackFontSize + TOPIC_VERTICAL_THICKNESS_PADDING,
+      height: Math.max(longest * fallbackFontSize, fallbackFontSize)
+    }
+  }
+
+  let thickness = fallbackFontSize
+  let length = 0
+  for (const line of textLines) {
+    const lineFontSize = line.textRuns.reduce(
+      (max, run) => Math.max(max, run.fontSize || fallbackFontSize),
+      fallbackFontSize
+    )
+    thickness = Math.max(thickness, lineFontSize)
+    let lineLength = 0
+    if (line.textRuns.length === 0) {
+      lineLength = lineFontSize
+    } else {
+      for (const run of line.textRuns) {
+        const text = run.text.replace(/[\r\n]/g, '')
+        lineLength += Array.from(text).length * (run.fontSize || fallbackFontSize)
+      }
+    }
+    length = Math.max(length, lineLength)
+  }
+
+  return {
+    width: thickness + TOPIC_VERTICAL_THICKNESS_PADDING,
+    height: Math.max(length, fallbackFontSize)
+  }
 }
 
 export function estimateTextBlockSize(

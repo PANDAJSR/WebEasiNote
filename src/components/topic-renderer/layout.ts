@@ -1,5 +1,5 @@
 import type { TextLine, TopicNode } from '../../types'
-import { estimateTextBlockSize } from './text-style-utils'
+import { estimateTextBlockSize, estimateVerticalTextBlockSize } from './text-style-utils'
 
 export interface RenderNode {
   node: TopicNode
@@ -30,6 +30,8 @@ interface HorizontalMeasure {
   node: TopicNode
   nodeWidth: number
   nodeHeight: number
+  /** 计算同层竖直间距时使用的尺寸：竖排节点用行高，横排节点用节点高度。 */
+  spacingHeight: number
   subtreeHeight: number
   leftChildren: HorizontalMeasure[]
   rightChildren: HorizontalMeasure[]
@@ -59,15 +61,31 @@ export function getNodeVisualSize(
   fontSize: number,
   isRoot = false,
   sizeToContent: 'Manual' | 'Height' | 'WidthAndHeight' = 'Manual',
-  level = 1
+  level = 1,
+  arrangingType: 'Horizontal' | 'Vertical' | 'Mongolian' = 'Horizontal'
 ): { width: number; height: number } {
-  const textBlockSize = estimateTextBlockSize(textLines, text, fontSize)
   const extraWidth = isRoot
     ? ROOT_NODE_EXTRA_WIDTH
     : (level <= 1 ? FIRST_LEVEL_NODE_EXTRA_WIDTH : CHILD_NODE_EXTRA_WIDTH)
   // `SizeToContent=WidthAndHeight` 时官方按文本重新测量外框，解析出的
   // `ContentWidth/ContentHeight` 只是上次保存时的缓存，可能过期（如 `元旦` 的 96×36）。
   const autoWidth = sizeToContent === 'WidthAndHeight'
+
+  // 官方 `ArrangingType=Mongolian` 竖排：ContentWidth 是单列横向厚度，
+  // ContentHeight 是字符自上而下累加的高度，外框宽度同样补层级额外宽。
+  if (arrangingType === 'Mongolian' || arrangingType === 'Vertical') {
+    const verticalSize = estimateVerticalTextBlockSize(textLines, text, fontSize)
+    // 竖排节点的保存值（ContentWidth=列厚、ContentHeight=整列长度）与官方
+    // 渲染完全一致：根节点 40px×8 字 → 53 / 343；实测官方外框 108×343。
+    const thickness = contentWidth > 0 ? contentWidth : verticalSize.width
+    const textLength = contentHeight > 0 ? contentHeight : verticalSize.height
+    return {
+      width: Math.max(thickness + extraWidth, 72),
+      height: Math.max(textLength, 34)
+    }
+  }
+
+  const textBlockSize = estimateTextBlockSize(textLines, text, fontSize)
   const contentAreaWidth = autoWidth
     ? textBlockSize.width
     : (contentWidth > 0 ? contentWidth : textBlockSize.width)
@@ -83,15 +101,26 @@ export function getNodeVisualSize(
   }
 }
 
+function getVerticalSpacingHeight(node: TopicNode, fallbackHeight: number): number {
+  if (node.arrangingType !== 'Mongolian' && node.arrangingType !== 'Vertical') {
+    return fallbackHeight
+  }
+  // 官方竖排节点间距按字符步进（即字号）计算：40px → floor(0.3×40)=12，
+  // 实测 `说话/睡觉`、`神态/动作/语言` 外框间距均约 12px。
+  return node.fontSize || fallbackHeight
+}
+
 export function sumWithGap(values: number[], gap: number): number {
   if (values.length === 0) return 0
   return values.reduce((sum, value) => sum + value, 0) + gap * (values.length - 1)
 }
 
 function measureVerticalNode(node: TopicNode, isNodeExpanded: (id: string) => boolean, level = 1): VerticalMeasure {
-  const visualSize = getNodeVisualSize(node.contentWidth, node.contentHeight, node.textLines, node.title, node.fontSize, false, node.sizeToContent, level)
+  const visualSize = getNodeVisualSize(node.contentWidth, node.contentHeight, node.textLines, node.title, node.fontSize, false, node.sizeToContent, level, node.arrangingType)
   const expanded = isNodeExpanded(node.id)
-  const children = expanded ? node.children.map(child => measureVerticalNode(child, isNodeExpanded, level + 1)) : []
+  const children = expanded
+    ? node.children.filter(child => isNodeExpanded(child.id)).map(child => measureVerticalNode(child, isNodeExpanded, level + 1))
+    : []
   const childrenWidth = sumWithGap(children.map(item => item.subtreeWidth), VERTICAL_NODE_GAP_X)
   return {
     node,
@@ -107,16 +136,20 @@ function getHorizontalSiblingGap(items: HorizontalMeasure[]): number {
   // 官方同层节点间距随节点高度变化：`元旦`（高 42）叶子间距实测 12px，
   // `Unit 1`（高 89）实测 26px，约为 `floor(0.3 × 节点高)`。一级分支
   // （节点自身还有子树）之间另加一倍间距：`元旦` 两个一级分支间距 24px。
-  const maxNodeHeight = Math.max(...items.map(item => item.nodeHeight))
+  // 竖排节点（`Mongolian`）的节点高度是整列文字长度，官方仍按单行行高
+  // 计算间距（实测 `说话/睡觉`、`神态/动作/语言` 间距约 12px）。
+  const maxNodeHeight = Math.max(...items.map(item => item.spacingHeight))
   const baseGap = Math.max(8, Math.floor(maxNodeHeight * 0.3))
   const isBranchLevel = items.some(item => item.node.children.length > 0)
   return isBranchLevel ? baseGap * 2 : baseGap
 }
 
 function measureHorizontalNode(node: TopicNode, isNodeExpanded: (id: string) => boolean, level = 1): HorizontalMeasure {
-  const visualSize = getNodeVisualSize(node.contentWidth, node.contentHeight, node.textLines, node.title, node.fontSize, false, node.sizeToContent, level)
+  const visualSize = getNodeVisualSize(node.contentWidth, node.contentHeight, node.textLines, node.title, node.fontSize, false, node.sizeToContent, level, node.arrangingType)
   const expanded = isNodeExpanded(node.id)
-  const measuredChildren = expanded ? node.children.map(child => measureHorizontalNode(child, isNodeExpanded, level + 1)) : []
+  const measuredChildren = expanded
+    ? node.children.filter(child => isNodeExpanded(child.id)).map(child => measureHorizontalNode(child, isNodeExpanded, level + 1))
+    : []
   const leftChildren = measuredChildren.filter(item => item.node.location.x < 0)
   const rightChildren = measuredChildren.filter(item => item.node.location.x >= 0)
   const leftHeight = sumWithGap(leftChildren.map(item => item.subtreeHeight), getHorizontalSiblingGap(leftChildren))
@@ -126,6 +159,7 @@ function measureHorizontalNode(node: TopicNode, isNodeExpanded: (id: string) => 
     node,
     nodeWidth: visualSize.width,
     nodeHeight: visualSize.height,
+    spacingHeight: getVerticalSpacingHeight(node, visualSize.height),
     subtreeHeight: Math.max(visualSize.height, leftHeight, rightHeight),
     leftChildren,
     rightChildren
@@ -143,7 +177,7 @@ function placeVerticalMeasuredNode(
 ): RenderNode[] {
   const centerX = subtreeLeftX + measured.subtreeWidth / 2
   const centerY = topY + measured.nodeHeight / 2
-  const expanded = isNodeExpanded(measured.node.id)
+  const expanded = measured.children.length > 0
   const current: RenderNode = {
     node: measured.node,
     nodeId: measured.node.id,
@@ -204,7 +238,7 @@ function placeHorizontalSide(
     const childCenterY = cursorY + child.subtreeHeight / 2
     const horizontalGap = level <= 1 ? HORIZONTAL_NODE_GAP_X : HORIZONTAL_NODE_DEEP_GAP_X
     const childCenterX = parent.centerX + side * (parent.width / 2 + horizontalGap + child.nodeWidth / 2)
-    const expanded = isNodeExpanded(child.node.id)
+    const expanded = child.leftChildren.length > 0 || child.rightChildren.length > 0
     rendered.push({
       node: child.node,
       nodeId: child.node.id,
@@ -262,7 +296,8 @@ export function buildRenderedNodes(
   isNodeExpanded: (id: string) => boolean
 ): RenderNode[] {
   if (layoutMode === 'vertical') {
-    const measured = children.map(child => measureVerticalNode(child, isNodeExpanded))
+    const visibleChildren = children.filter(child => isNodeExpanded(child.id))
+    const measured = visibleChildren.map(child => measureVerticalNode(child, isNodeExpanded))
     const totalWidth = sumWithGap(measured.map(item => item.subtreeWidth), VERTICAL_NODE_GAP_X)
     let cursorX = rootCenterX - totalWidth / 2
     const topY = rootCenterY + rootHeight / 2 + VERTICAL_NODE_GAP_Y
@@ -284,7 +319,24 @@ export function buildRenderedNodes(
     return rendered
   }
 
-  const measured = children.map(child => measureHorizontalNode(child, isNodeExpanded))
+  // 官方保存的 `<Node><Location>` 就是节点相对根节点中心的锚点，且与官方
+  // 渲染像素一致（右侧为右缘、左侧为左缘）。锚点取顶边还是底边由官方
+  // `MindTreeService.GetNodePostion` 决定：用子树长度铺排后，槽位中心在
+  // 父节点中心上方即为 Top（Location 记顶边），否则为 Bottom（记底边）。
+  // 这里先按官方 `GetNodeLengthInfo` 复算子树长度，再结合保存的 Location。
+  const visibleChildren = children.filter(child => isNodeExpanded(child.id))
+  if (visibleChildren.length > 0 && visibleChildren.every(child => hasSavedLocations(child, isNodeExpanded))) {
+    return placeHorizontalBySavedLocation(
+      visibleChildren,
+      rootCenterX,
+      rootCenterY,
+      1,
+      isNodeExpanded,
+      { centerX: rootCenterX, centerY: rootCenterY, width: rootWidth, height: rootHeight }
+    )
+  }
+
+  const measured = visibleChildren.map(child => measureHorizontalNode(child, isNodeExpanded))
   const leftChildren = measured.filter(item => item.node.location.x < 0)
   const rightChildren = measured.filter(item => item.node.location.x >= 0)
   return [
@@ -303,6 +355,131 @@ export function buildRenderedNodes(
       isNodeExpanded
     )
   ]
+}
+
+function hasSavedLocations(node: TopicNode, isNodeVisible: (id: string) => boolean): boolean {
+  if (!node.hasLocation) return false
+  // 旧格式的占位 `Location`（`1,1` / `0,0`）并非真实布局坐标。
+  if (node.location.x === 1 && node.location.y === 1) return false
+  if (node.location.x === 0 && node.location.y === 0) return false
+  return node.children
+    .filter(child => isNodeVisible(child.id))
+    .every(child => hasSavedLocations(child, isNodeVisible))
+}
+
+/** 官方 `GetLength` = `ContentHeight`；保存值即官方布局输入。 */
+function getSavedContentLength(node: TopicNode): number {
+  return node.contentHeight > 0 ? node.contentHeight : 1
+}
+
+/**
+ * 官方 `MapLocationAdapter.GetNodeLengthInfo`：
+ * `desireLength = max(ContentHeight, Σ 子节点 desireLength + (n-1)×NodeOffset)`，
+ * 其中 `NodeOffset = 12`。
+ */
+function getDesireLength(node: TopicNode, isNodeExpanded: (id: string) => boolean): number {
+  const expanded = node.children.filter(child => isNodeExpanded(child.id))
+  if (expanded.length === 0) {
+    return getSavedContentLength(node)
+  }
+  let sum = 0
+  for (const child of expanded) {
+    sum += getDesireLength(child, isNodeExpanded)
+  }
+  sum += (expanded.length - 1) * 12
+  return Math.max(sum, getSavedContentLength(node))
+}
+
+/**
+ * 用保存的 `<Location>` 还原官方节点位置。
+ * - 右侧节点 `x` 为右缘（`centerX = rootX + x - width/2`），左侧为左缘；
+ * - 顶边锚点 `centerY = rootY + y + height/2`，底边锚点减半高；
+ * - 顶/底由官方槽位中心与父节点中心比较得出（`GetNodePostion`）。
+ */
+function placeHorizontalBySavedLocation(
+  children: TopicNode[],
+  rootCenterX: number,
+  rootCenterY: number,
+  level: number,
+  isNodeExpanded: (id: string) => boolean,
+  parent: { centerX: number; centerY: number; width: number; height: number }
+): RenderNode[] {
+  const rendered: RenderNode[] = []
+  const visibleChildren = children.filter(child => isNodeExpanded(child.id))
+  // 官方 `GetSortedFirstNodes`：先右后左，保持原始顺序。
+  const groups = [
+    visibleChildren.filter(child => child.location.x >= 0),
+    visibleChildren.filter(child => child.location.x < 0)
+  ]
+
+  for (const group of groups) {
+    if (group.length === 0) continue
+    // 官方 `GetChildrenStartLocation`：一级节点用 `TreeOffset=24`，更深用 12。
+    const offset = level === 1 ? 24 : 12
+    const expandedNodes = group.filter(child => isNodeExpanded(child.id))
+    const lengths = expandedNodes.map(child => getDesireLength(child, isNodeExpanded))
+    const totalLength = lengths.reduce((sum, value) => sum + value, 0)
+      + Math.max(0, expandedNodes.length - 1) * offset
+    let cursorY = parent.centerY - totalLength / 2
+
+    for (const child of group) {
+      const size = getNodeVisualSize(
+        child.contentWidth,
+        child.contentHeight,
+        child.textLines,
+        child.title,
+        child.fontSize,
+        false,
+        child.sizeToContent,
+        level,
+        child.arrangingType
+      )
+      const centerX = child.location.x >= 0
+        ? rootCenterX + child.location.x - size.width / 2
+        : rootCenterX + child.location.x + size.width / 2
+
+      const expanded = child.children.some(grandchild => isNodeExpanded(grandchild.id))
+      const desireLength = getDesireLength(child, isNodeExpanded)
+      const slotCenterY = cursorY + desireLength / 2
+      const topAnchored = slotCenterY <= parent.centerY
+      const centerY = topAnchored
+        ? rootCenterY + child.location.y + size.height / 2
+        : rootCenterY + child.location.y - size.height / 2
+
+      rendered.push({
+        node: child,
+        nodeId: child.id,
+        level,
+        centerX,
+        centerY,
+        parentCenterX: parent.centerX,
+        parentCenterY: parent.centerY,
+        parentWidth: parent.width,
+        parentHeight: parent.height,
+        width: size.width,
+        height: size.height,
+        siblingCount: group.length,
+        hasChildren: child.children.length > 0,
+        expanded
+      })
+
+      cursorY += desireLength + offset
+
+      if (expanded && child.children.length > 0) {
+        rendered.push(
+          ...placeHorizontalBySavedLocation(
+            child.children,
+            rootCenterX,
+            rootCenterY,
+            level + 1,
+            isNodeExpanded,
+            { centerX, centerY, width: size.width, height: size.height }
+          )
+        )
+      }
+    }
+  }
+  return rendered
 }
 
 export function renderHorizontalBranchPath(entry: RenderNode, scale: number, branchType = 'Ellipse') {

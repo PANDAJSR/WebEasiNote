@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { TopicElement } from '../types'
+import type { TopicElement, TopicNode } from '../types'
 import { TopicNodeBox } from './topic-renderer/TopicNodeBox'
 import {
   buildRenderedNodes,
@@ -17,8 +17,25 @@ interface TopicRendererProps {
 
 type TopicLayoutMode = 'horizontal' | 'vertical'
 
+/** 官方保存的隐藏节点：`<Expanded>False</Expanded>` 表示节点当前被折叠在父节点内，
+ * 静态渲染时整棵可见子树只包含 `Expanded` 为 true 的节点。 */
+function collectHiddenNodeIds(nodes: TopicNode[]): string[] {
+  const ids: string[] = []
+  for (const node of nodes) {
+    if (node.expanded === false) {
+      ids.push(node.id)
+    }
+    if (node.children.length > 0) {
+      ids.push(...collectHiddenNodeIds(node.children))
+    }
+  }
+  return ids
+}
+
 export function TopicRenderer({ element, scale, slideWidth, slideHeight }: TopicRendererProps) {
-  const [collapsedNodeIds, setCollapsedNodeIds] = useState<Set<string>>(new Set())
+  const [hiddenNodeIds, setHiddenNodeIds] = useState<Set<string>>(
+    () => new Set(collectHiddenNodeIds(element.children))
+  )
   const rootCenterX = element.x
   const rootCenterY = element.y
   const rootVisualSize = getNodeVisualSize(
@@ -28,7 +45,9 @@ export function TopicRenderer({ element, scale, slideWidth, slideHeight }: Topic
     element.title,
     element.fontSize,
     true,
-    element.sizeToContent
+    element.sizeToContent,
+    1,
+    element.arrangingType
   )
   const rootWidth = rootVisualSize.width
   const rootHeight = rootVisualSize.height
@@ -42,32 +61,49 @@ export function TopicRenderer({ element, scale, slideWidth, slideHeight }: Topic
     normMapType === '4'
       ? 'vertical'
       : 'horizontal'
-  const isNodeExpanded = (id: string) => !collapsedNodeIds.has(id)
-  const toggleNodeExpanded = (id: string) => {
-    setCollapsedNodeIds(previous => {
+  const rootHasChildren = element.children.length > 0
+  const rootExpanded = element.children.some(child => !hiddenNodeIds.has(child.id))
+  const isNodeExpanded = (id: string) => !hiddenNodeIds.has(id)
+  const toggleNodeChildren = (children: TopicNode[]) => {
+    setHiddenNodeIds(previous => {
       const next = new Set(previous)
-      if (next.has(id)) {
-        next.delete(id)
-      } else {
-        next.add(id)
+      const anyVisible = children.some(child => !previous.has(child.id))
+      for (const child of children) {
+        if (anyVisible) {
+          next.add(child.id)
+        } else {
+          next.delete(child.id)
+        }
       }
       return next
     })
   }
-  const rootHasChildren = element.children.length > 0
-  const rootExpanded = isNodeExpanded(element.id)
+  const toggleNodeExpanded = (id: string) => {
+    if (id === element.id) {
+      toggleNodeChildren(element.children)
+      return
+    }
+    const find = (nodes: TopicNode[]): TopicNode | null => {
+      for (const node of nodes) {
+        if (node.id === id) return node
+        const found = find(node.children)
+        if (found) return found
+      }
+      return null
+    }
+    const target = find(element.children)
+    if (target) toggleNodeChildren(target.children)
+  }
 
-  const renderedNodes = !rootExpanded
-    ? []
-    : buildRenderedNodes(
-      element.children,
-      rootCenterX,
-      rootCenterY,
-      rootWidth,
-      rootHeight,
-      layoutMode,
-      isNodeExpanded
-    )
+  const renderedNodes = buildRenderedNodes(
+    element.children,
+    rootCenterX,
+    rootCenterY,
+    rootWidth,
+    rootHeight,
+    layoutMode,
+    isNodeExpanded
+  )
 
   const rootBottomY = rootCenterY + rootHeight / 2
 
@@ -181,13 +217,28 @@ export function TopicRenderer({ element, scale, slideWidth, slideHeight }: Topic
         >
           <span
             style={{
+              position: 'relative',
               display: 'block',
               width: 10 * scale,
               height: 2 * scale,
               borderRadius: 1 * scale,
               backgroundColor: '#95aad8'
             }}
-          />
+          >
+            {!rootExpanded && (
+              <span
+                style={{
+                  position: 'absolute',
+                  left: (10 * scale - 2 * scale) / 2,
+                  top: (2 * scale - 10 * scale) / 2,
+                  width: 2 * scale,
+                  height: 10 * scale,
+                  borderRadius: 1 * scale,
+                  backgroundColor: '#95aad8'
+                }}
+              />
+            )}
+          </span>
         </button>
       )}
 
@@ -205,6 +256,7 @@ export function TopicRenderer({ element, scale, slideWidth, slideHeight }: Topic
         fontFamily={element.fontFamily}
         fontSize={element.fontSize}
         scale={scale}
+        arrangingType={element.arrangingType}
         isRoot
       />
 
@@ -225,6 +277,7 @@ export function TopicRenderer({ element, scale, slideWidth, slideHeight }: Topic
             fontSize={entry.node.fontSize}
             scale={scale}
             level={entry.level}
+            arrangingType={entry.node.arrangingType}
           />
           {entry.hasChildren && (
             <button

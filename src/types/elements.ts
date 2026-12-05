@@ -226,10 +226,16 @@ export interface TopicNode {
   textAlignment: 'Left' | 'Center' | 'Right'
   /** `Title/SizeToContent`：WidthAndHeight 表示节点外框随文本自动伸缩（缓存值可能过期）。 */
   sizeToContent?: 'Manual' | 'Height' | 'WidthAndHeight'
+  /** `Title/ArrangingType`：Mongolian 表示官方竖排文本（字符自上而下排列）。 */
+  arrangingType?: 'Horizontal' | 'Vertical' | 'Mongolian'
   location: {
     x: number
     y: number
   }
+  /** `<Location>` 是否存在于保存数据中（存在时优先采用官方节点定位）。 */
+  hasLocation?: boolean
+  /** `<Expanded>`：保存的展开/折叠状态（false 表示官方默认折叠，隐藏子节点）。 */
+  expanded?: boolean
   contentWidth: number
   contentHeight: number
   fillColor: string
@@ -257,6 +263,8 @@ export interface TopicElement {
   textAlignment: 'Left' | 'Center' | 'Right'
   /** `Title/SizeToContent`：WidthAndHeight 表示外框随文本自动伸缩。 */
   sizeToContent?: 'Manual' | 'Height' | 'WidthAndHeight'
+  /** `Title/ArrangingType`：Mongolian 表示官方竖排文本。 */
+  arrangingType?: 'Horizontal' | 'Vertical' | 'Mongolian'
   contentWidth: number
   contentHeight: number
   fillColor: string
