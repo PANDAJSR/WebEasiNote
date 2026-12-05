@@ -37,10 +37,14 @@ interface HorizontalMeasure {
   rightChildren: HorizontalMeasure[]
 }
 
-// 官方水平间距按层级区分：根→一级约 57px，一级→更深层约 43px。
-const HORIZONTAL_NODE_GAP_X = 57
-const HORIZONTAL_NODE_DEEP_GAP_X = 43
-const HORIZONTAL_NODE_GAP_Y = 26
+// 官方 `MindMapLocationAdapter.GetCurrentXDistance`：根→一级 56px，
+// 一级→二级 42px，更深层 40px（从父节点外框边缘到子节点外框边缘）。
+const HORIZONTAL_NODE_GAP_X = 56
+const HORIZONTAL_NODE_LEVEL2_GAP_X = 42
+const HORIZONTAL_NODE_DEEP_GAP_X = 40
+// 官方同层竖直偏移：根的直接子节点用 `TreeOffset=24`，更深层用 `NodeOffset=12`。
+const HORIZONTAL_FIRST_LEVEL_OFFSET = 24
+const HORIZONTAL_NODE_OFFSET = 12
 const VERTICAL_NODE_GAP_X = 34
 const VERTICAL_NODE_GAP_Y = 68
 // 官方 MindMapNode.ContainerWidth：根节点 +55、一级节点 +34、更深层 +37。
@@ -131,17 +135,16 @@ function measureVerticalNode(node: TopicNode, isNodeExpanded: (id: string) => bo
   }
 }
 
-function getHorizontalSiblingGap(items: HorizontalMeasure[]): number {
-  if (items.length === 0) return HORIZONTAL_NODE_GAP_Y
-  // 官方同层节点间距随节点高度变化：`元旦`（高 42）叶子间距实测 12px，
-  // `Unit 1`（高 89）实测 26px，约为 `floor(0.3 × 节点高)`。一级分支
-  // （节点自身还有子树）之间另加一倍间距：`元旦` 两个一级分支间距 24px。
-  // 竖排节点（`Mongolian`）的节点高度是整列文字长度，官方仍按单行行高
-  // 计算间距（实测 `说话/睡觉`、`神态/动作/语言` 间距约 12px）。
-  const maxNodeHeight = Math.max(...items.map(item => item.spacingHeight))
-  const baseGap = Math.max(8, Math.floor(maxNodeHeight * 0.3))
-  const isBranchLevel = items.some(item => item.node.children.length > 0)
-  return isBranchLevel ? baseGap * 2 : baseGap
+/** 官方 `GetCurrentXDistance`：子节点层数（根的直接子节点为 1）决定水平间距。 */
+function getHorizontalGapX(childLevel: number): number {
+  if (childLevel <= 1) return HORIZONTAL_NODE_GAP_X
+  if (childLevel === 2) return HORIZONTAL_NODE_LEVEL2_GAP_X
+  return HORIZONTAL_NODE_DEEP_GAP_X
+}
+
+/** 官方同层竖直偏移：根的直接子节点用 TreeOffset，其余用 NodeOffset。 */
+function getHorizontalSiblingOffset(childLevel: number): number {
+  return childLevel <= 1 ? HORIZONTAL_FIRST_LEVEL_OFFSET : HORIZONTAL_NODE_OFFSET
 }
 
 function measureHorizontalNode(node: TopicNode, isNodeExpanded: (id: string) => boolean, level = 1): HorizontalMeasure {
@@ -152,15 +155,20 @@ function measureHorizontalNode(node: TopicNode, isNodeExpanded: (id: string) => 
     : []
   const leftChildren = measuredChildren.filter(item => item.node.location.x < 0)
   const rightChildren = measuredChildren.filter(item => item.node.location.x >= 0)
-  const leftHeight = sumWithGap(leftChildren.map(item => item.subtreeHeight), getHorizontalSiblingGap(leftChildren))
-  const rightHeight = sumWithGap(rightChildren.map(item => item.subtreeHeight), getHorizontalSiblingGap(rightChildren))
+
+  // 官方 `GetNodeLengthInfo`：`DesireLength = max(ContentHeight, Σ 子节点
+  // DesireLength + (n-1)×NodeOffset(12))`。它只取决于子树，与保存的
+  // `<Location>` 无关；旧课件里的 Location 可能只是过期缓存。
+  const childSum = measuredChildren.reduce((sum, item) => sum + item.subtreeHeight, 0)
+    + Math.max(0, measuredChildren.length - 1) * HORIZONTAL_NODE_OFFSET
+  const desireLength = Math.max(visualSize.height, childSum)
 
   return {
     node,
     nodeWidth: visualSize.width,
     nodeHeight: visualSize.height,
     spacingHeight: getVerticalSpacingHeight(node, visualSize.height),
-    subtreeHeight: Math.max(visualSize.height, leftHeight, rightHeight),
+    subtreeHeight: desireLength,
     leftChildren,
     rightChildren
   }
@@ -225,19 +233,33 @@ function placeHorizontalSide(
   side: -1 | 1,
   parent: { centerX: number; centerY: number; width: number; height: number },
   level: number,
-  isNodeExpanded: (id: string) => boolean
+  isNodeExpanded: (id: string) => boolean,
+  rootCenterX: number,
+  trustSavedX: boolean
 ): RenderNode[] {
   if (sideChildren.length === 0) return []
 
-  const totalHeight = sumWithGap(sideChildren.map(item => item.subtreeHeight), getHorizontalSiblingGap(sideChildren))
-  const siblingGapY = getHorizontalSiblingGap(sideChildren)
+  // 官方 `GetChildrenStartLocation` + `GetNextStartLocation`：按 sibling 的
+  // DesireLength 依次排布，根的直接子节点用 TreeOffset=24，更深层用 12。
+  const siblingOffset = getHorizontalSiblingOffset(level)
+  const totalHeight = sideChildren.reduce((sum, item) => sum + item.subtreeHeight, 0)
+    + Math.max(0, sideChildren.length - 1) * siblingOffset
   let cursorY = parent.centerY - totalHeight / 2
+  const horizontalGap = getHorizontalGapX(level)
   const rendered: RenderNode[] = []
 
   sideChildren.forEach(child => {
+    // 官方 `GetNodeLocation` 的 Y = startY + DesireLength / 2；Top/Bottom 锚点
+    // 最终节点中心都落在该位置（`BranchEndOffset = 节点高度/2`）。
     const childCenterY = cursorY + child.subtreeHeight / 2
-    const horizontalGap = level <= 1 ? HORIZONTAL_NODE_GAP_X : HORIZONTAL_NODE_DEEP_GAP_X
-    const childCenterX = parent.centerX + side * (parent.width / 2 + horizontalGap + child.nodeWidth / 2)
+    // 保存的 `<Location>.x` 是节点外框边缘相对根节点中心的偏移（右侧为右缘，
+    // 左侧为左缘）。当它与按层级间距算出的位置一致时，它比我们估算的节点
+    // 宽度更精确，直接采用；否则说明 Location 只是过期缓存，改用结构位置。
+    const childCenterX = trustSavedX && child.node.hasLocation
+      ? (child.node.location.x >= 0
+          ? rootCenterX + child.node.location.x - child.nodeWidth / 2
+          : rootCenterX + child.node.location.x + child.nodeWidth / 2)
+      : parent.centerX + side * (parent.width / 2 + horizontalGap + child.nodeWidth / 2)
     const expanded = child.leftChildren.length > 0 || child.rightChildren.length > 0
     rendered.push({
       node: child.node,
@@ -257,7 +279,7 @@ function placeHorizontalSide(
     })
 
     if (!expanded) {
-      cursorY += child.subtreeHeight + siblingGapY
+      cursorY += child.subtreeHeight + siblingOffset
       return
     }
 
@@ -267,7 +289,9 @@ function placeHorizontalSide(
         -1,
         { centerX: childCenterX, centerY: childCenterY, width: child.nodeWidth, height: child.nodeHeight },
         level + 1,
-        isNodeExpanded
+        isNodeExpanded,
+        rootCenterX,
+        trustSavedX
       )
     )
     rendered.push(
@@ -276,11 +300,13 @@ function placeHorizontalSide(
         1,
         { centerX: childCenterX, centerY: childCenterY, width: child.nodeWidth, height: child.nodeHeight },
         level + 1,
-        isNodeExpanded
+        isNodeExpanded,
+        rootCenterX,
+        trustSavedX
       )
     )
 
-    cursorY += child.subtreeHeight + siblingGapY
+    cursorY += child.subtreeHeight + siblingOffset
   })
 
   return rendered
@@ -293,7 +319,8 @@ export function buildRenderedNodes(
   rootWidth: number,
   rootHeight: number,
   layoutMode: 'horizontal' | 'vertical',
-  isNodeExpanded: (id: string) => boolean
+  isNodeExpanded: (id: string) => boolean,
+  mapType = ''
 ): RenderNode[] {
   if (layoutMode === 'vertical') {
     const visibleChildren = children.filter(child => isNodeExpanded(child.id))
@@ -319,24 +346,21 @@ export function buildRenderedNodes(
     return rendered
   }
 
-  // 官方保存的 `<Node><Location>` 就是节点相对根节点中心的锚点，且与官方
-  // 渲染像素一致（右侧为右缘、左侧为左缘）。锚点取顶边还是底边由官方
-  // `MindTreeService.GetNodePostion` 决定：用子树长度铺排后，槽位中心在
-  // 父节点中心上方即为 Top（Location 记顶边），否则为 Bottom（记底边）。
-  // 这里先按官方 `GetNodeLengthInfo` 复算子树长度，再结合保存的 Location。
+  // 官方 `MapLocationAdapter.RefreshNodeLocationByTree` 在打开课件时会按树
+  // 结构重新计算位置：节点的 y 只由 `DesireLength` 槽位决定，x 只由层级
+  // 间距决定。保存的 `<Node><Location>` 可能只是编辑时的过期缓存（例如
+  // 多个节点都记成 `0,0`），不能直接用于渲染；但 Location 正确的课件里
+  // 它比我们估算的节点宽度更精确，因此先校验再决定是否采用 x。
   const visibleChildren = children.filter(child => isNodeExpanded(child.id))
-  if (visibleChildren.length > 0 && visibleChildren.every(child => hasSavedLocations(child, isNodeExpanded))) {
-    return placeHorizontalBySavedLocation(
-      visibleChildren,
-      rootCenterX,
-      rootCenterY,
-      1,
-      isNodeExpanded,
-      { centerX: rootCenterX, centerY: rootCenterY, width: rootWidth, height: rootHeight }
-    )
+  // 鱼骨图使用另一套官方布局（公共脊柱 + 上下竖肋），保存的 `<Location>`
+  // 直接记录了这套几何；这里沿用保存位置，避免退化成普通思维导图。
+  if (String(mapType).toLowerCase().includes('fishbone') && visibleChildren.length > 0) {
+    return placeHorizontalBySavedLocation(visibleChildren, rootCenterX, rootCenterY, 1, isNodeExpanded, {
+      centerX: rootCenterX, centerY: rootCenterY, width: rootWidth, height: rootHeight
+    })
   }
-
   const measured = visibleChildren.map(child => measureHorizontalNode(child, isNodeExpanded))
+  const trustSavedX = savedXLooksConsistent(visibleChildren, rootWidth, isNodeExpanded)
   const leftChildren = measured.filter(item => item.node.location.x < 0)
   const rightChildren = measured.filter(item => item.node.location.x >= 0)
   return [
@@ -345,57 +369,71 @@ export function buildRenderedNodes(
       -1,
       { centerX: rootCenterX, centerY: rootCenterY, width: rootWidth, height: rootHeight },
       1,
-      isNodeExpanded
+      isNodeExpanded,
+      rootCenterX,
+      trustSavedX
     ),
     ...placeHorizontalSide(
       rightChildren,
       1,
       { centerX: rootCenterX, centerY: rootCenterY, width: rootWidth, height: rootHeight },
       1,
-      isNodeExpanded
+      isNodeExpanded,
+      rootCenterX,
+      trustSavedX
     )
   ]
 }
 
-function hasSavedLocations(node: TopicNode, isNodeVisible: (id: string) => boolean): boolean {
-  if (!node.hasLocation) return false
-  // 旧格式的占位 `Location`（`1,1` / `0,0`）并非真实布局坐标。
-  if (node.location.x === 1 && node.location.y === 1) return false
-  if (node.location.x === 0 && node.location.y === 0) return false
-  return node.children
-    .filter(child => isNodeVisible(child.id))
-    .every(child => hasSavedLocations(child, isNodeVisible))
+/**
+ * 校验保存的 `<Node><Location>.x` 是否与官方结构布局一致。
+ * 一级节点的 `Location.x` 应为 `±(根节点宽/2 + 56 + 子节点宽)`；不一致
+ * 说明这些 Location 只是过期缓存（`B05` 的单层 10 子节点、4 级深度等），
+ * 必须忽略它们重新按结构排布。
+ */
+function savedXLooksConsistent(
+  children: TopicNode[],
+  rootWidth: number,
+  isNodeExpanded: (id: string) => boolean
+): boolean {
+  const visible = children.filter(child => isNodeExpanded(child.id))
+  if (visible.length === 0) return false
+  for (const child of visible) {
+    if (!child.hasLocation) return false
+    if (child.location.x === 0) return false
+    const size = getNodeVisualSize(
+      child.contentWidth,
+      child.contentHeight,
+      child.textLines,
+      child.title,
+      child.fontSize,
+      false,
+      child.sizeToContent,
+      1,
+      child.arrangingType
+    )
+    const expected = rootWidth / 2 + HORIZONTAL_NODE_GAP_X + size.width
+    if (Math.abs(Math.abs(child.location.x) - expected) > 10) return false
+  }
+  return true
 }
 
-/** 官方 `GetLength` = `ContentHeight`；保存值即官方布局输入。 */
+/** 官方 `GetLength` = `ContentHeight`。 */
 function getSavedContentLength(node: TopicNode): number {
   return node.contentHeight > 0 ? node.contentHeight : 1
 }
 
-/**
- * 官方 `MapLocationAdapter.GetNodeLengthInfo`：
- * `desireLength = max(ContentHeight, Σ 子节点 desireLength + (n-1)×NodeOffset)`，
- * 其中 `NodeOffset = 12`。
- */
+/** 官方 `GetNodeLengthInfo`：`max(ContentHeight, Σ 子 DesireLength + (n-1)×12)`。 */
 function getDesireLength(node: TopicNode, isNodeExpanded: (id: string) => boolean): number {
   const expanded = node.children.filter(child => isNodeExpanded(child.id))
-  if (expanded.length === 0) {
-    return getSavedContentLength(node)
-  }
+  if (expanded.length === 0) return getSavedContentLength(node)
   let sum = 0
-  for (const child of expanded) {
-    sum += getDesireLength(child, isNodeExpanded)
-  }
+  for (const child of expanded) sum += getDesireLength(child, isNodeExpanded)
   sum += (expanded.length - 1) * 12
   return Math.max(sum, getSavedContentLength(node))
 }
 
-/**
- * 用保存的 `<Location>` 还原官方节点位置。
- * - 右侧节点 `x` 为右缘（`centerX = rootX + x - width/2`），左侧为左缘；
- * - 顶边锚点 `centerY = rootY + y + height/2`，底边锚点减半高；
- * - 顶/底由官方槽位中心与父节点中心比较得出（`GetNodePostion`）。
- */
+/** 鱼骨图沿用保存的 `<Location>` 几何（公共脊柱布局）。 */
 function placeHorizontalBySavedLocation(
   children: TopicNode[],
   rootCenterX: number,
@@ -406,7 +444,6 @@ function placeHorizontalBySavedLocation(
 ): RenderNode[] {
   const rendered: RenderNode[] = []
   const visibleChildren = children.filter(child => isNodeExpanded(child.id))
-  // 官方 `GetSortedFirstNodes`：先右后左，保持原始顺序。
   const groups = [
     visibleChildren.filter(child => child.location.x >= 0),
     visibleChildren.filter(child => child.location.x < 0)
@@ -414,12 +451,10 @@ function placeHorizontalBySavedLocation(
 
   for (const group of groups) {
     if (group.length === 0) continue
-    // 官方 `GetChildrenStartLocation`：一级节点用 `TreeOffset=24`，更深用 12。
     const offset = level === 1 ? 24 : 12
-    const expandedNodes = group.filter(child => isNodeExpanded(child.id))
-    const lengths = expandedNodes.map(child => getDesireLength(child, isNodeExpanded))
+    const lengths = group.map(child => getDesireLength(child, isNodeExpanded))
     const totalLength = lengths.reduce((sum, value) => sum + value, 0)
-      + Math.max(0, expandedNodes.length - 1) * offset
+      + Math.max(0, group.length - 1) * offset
     let cursorY = parent.centerY - totalLength / 2
 
     for (const child of group) {

@@ -102,7 +102,8 @@ export function TopicRenderer({ element, scale, slideWidth, slideHeight }: Topic
     rootWidth,
     rootHeight,
     layoutMode,
-    isNodeExpanded
+    isNodeExpanded,
+    normMapType
   )
 
   const rootBottomY = rootCenterY + rootHeight / 2
