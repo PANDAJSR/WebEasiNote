@@ -310,7 +310,8 @@ function parseTextRun(runNode: Element): TextRun | null {
       }
     }
     const opacity = parseFloat(getElementText(runNode, 'Opacity') || '1');
-    const decoration = (getElementText(runNode, 'Decoration') || 'None') as 'None' | 'Underline';
+    const decorationRaw = getElementText(runNode, 'Decoration') || 'None';
+    const decoration: 'None' | 'Underline' = decorationRaw.toLowerCase().includes('underline') ? 'Underline' : 'None';
     const textEffectsNode = runNode.querySelector('TextEffects');
     let textEffects: TextRun['textEffects'];
 
@@ -425,8 +426,9 @@ function parseTextRun(runNode: Element): TextRun | null {
       (getElementText(runNode, 'EmphasisMark') || '').toLowerCase() === 'true' ||
       (getElementText(runNode, 'HasEmphasisMark') || '').toLowerCase() === 'true'
 
-    // 解析删除线 (Strikethrough)
+    // 解析删除线 (Strikethrough)：新版保存为 <Decoration>Strikethrough</Decoration>
     const strikethrough = (getElementText(runNode, 'Strikethrough') || '').toLowerCase() === 'true'
+      || decorationRaw.toLowerCase().includes('strike')
 
     // 解析下划线样式与着色
     const underlineStyleRaw = (

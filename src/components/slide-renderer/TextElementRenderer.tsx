@@ -356,6 +356,13 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
                           })(),
                           textDecorationStyle: run.underlineStyle || 'solid',
                           textDecorationColor: run.underlineColor,
+                          // 官方下划线比 Chromium 默认更细且离基线更远（实测 30px 字号：2px 粗、下移约 2px）。
+                          textDecorationThickness: run.decoration === 'Underline' || run.strikethrough
+                            ? `${Math.max(1, Math.round(runFontSizePx / 15))}px`
+                            : undefined,
+                          textUnderlineOffset: run.decoration === 'Underline'
+                            ? `${runFontSizePx / 6}px`
+                            : undefined,
                           textEmphasis: run.emphasisMark ? 'filled circle' : undefined,
                           WebkitTextEmphasis: run.emphasisMark ? 'filled circle' : undefined,
                           verticalAlign: run.variants === 'Subscript' ? 'sub' : run.variants === 'Superscript' ? 'super' : undefined,

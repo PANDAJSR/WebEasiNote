@@ -87,7 +87,7 @@ function parseTextRun(runNode: Element): TextRun | null {
     }
 
     const decorationRaw = getDirectChildText(runNode, 'Decoration')
-    const decoration: TextRun['decoration'] = decorationRaw === 'Underline' ? 'Underline' : 'None'
+    const decoration: TextRun['decoration'] = (decorationRaw || '').toLowerCase().includes('underline') ? 'Underline' : 'None'
     const opacity = parseNumber(getDirectChildText(runNode, 'Opacity'), 1)
 
     const textEffectsNode = getDirectChildElement(runNode, 'TextEffects')
