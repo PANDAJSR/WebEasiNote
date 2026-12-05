@@ -219,6 +219,82 @@ function renderCellContent(
 /**
  * 表格元素渲染器
  */
+/**
+ * 表格网格线：官方把 1px 边框居中画在整数边界上，栅格化后左右两列各占 50%
+ * （#ADADAD 与白色混合成 214）。Chromium 的 CSS 边框会吸附到整数像素，只画出一列
+ * 实心 173。因此改用 SVG 在精确边界处画居中描边，由抗锯齿产生同样的半像素覆盖。
+ */
+function TableGrid({ element, scale, widthPx, heightPx }: {
+  element: TableElement; scale: number; widthPx: number; heightPx: number
+}) {
+  const totalColumnWidth = element.columnWidths.reduce((sum, width) => sum + width, 0)
+  const totalRowHeight = element.rowHeights.reduce((sum, height) => sum + Math.max(0, height), 0)
+  if (element.strokeThickness <= 0 || totalColumnWidth <= 0 || totalRowHeight <= 0) return null
+
+  const columnCount = element.columnWidths.length
+  const rowCount = element.rows.length
+  const colX: number[] = [0]
+  let columnAcc = 0
+  for (const width of element.columnWidths) {
+    columnAcc += width
+    colX.push(columnAcc / totalColumnWidth * widthPx)
+  }
+  const rowY: number[] = [0]
+  let rowAcc = 0
+  for (const height of element.rowHeights) {
+    rowAcc += Math.max(0, height)
+    rowY.push(rowAcc / totalRowHeight * heightPx)
+  }
+  // 最后一条边界贴齐元素右/下边缘，避免累计误差。
+  colX[colX.length - 1] = widthPx
+  rowY[rowY.length - 1] = heightPx
+
+  // 合并单元格内部不画线：把每个网格位置标记为所属锚点单元格。
+  const owners: (string | null)[][] = Array.from({ length: rowCount }, () => new Array(columnCount).fill(null))
+  element.rows.forEach((row, rowIndex) => {
+    let column = 0
+    row.forEach((cell, cellIndex) => {
+      while (column < columnCount && owners[rowIndex][column] !== null) column++
+      if (column >= columnCount) return
+      const id = `${rowIndex}-${cellIndex}`
+      const rowSpan = Math.max(1, cell.rowSpan || 1)
+      const columnSpan = Math.max(1, cell.columnSpan || 1)
+      for (let r = rowIndex; r < Math.min(rowCount, rowIndex + rowSpan); r++) {
+        for (let c = column; c < Math.min(columnCount, column + columnSpan); c++) {
+          if (owners[r][c] === null) owners[r][c] = id
+        }
+      }
+      column += columnSpan
+    })
+  })
+
+  const strokeWidth = Math.max(1, element.strokeThickness * scale)
+  const segments: string[] = []
+  // 外框四边。
+  segments.push(`M${colX[0]} ${rowY[0]}H${colX[columnCount]}V${rowY[rowCount]}H${colX[0]}Z`)
+  for (let boundary = 1; boundary < columnCount; boundary++) {
+    for (let r = 0; r < rowCount; r++) {
+      if (owners[r][boundary - 1] === owners[r][boundary]) continue
+      const x = colX[boundary]
+      segments.push(`M${x} ${rowY[r]}V${rowY[r + 1]}`)
+    }
+  }
+  for (let boundary = 1; boundary < rowCount; boundary++) {
+    for (let c = 0; c < columnCount; c++) {
+      if (owners[boundary - 1][c] === owners[boundary][c]) continue
+      const y = rowY[boundary]
+      segments.push(`M${colX[c]} ${y}H${colX[c + 1]}`)
+    }
+  }
+
+  return (
+    <svg aria-hidden width={widthPx} height={heightPx} viewBox={`0 0 ${widthPx} ${heightPx}`}
+      style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible', pointerEvents: 'none' }}>
+      <path d={segments.join('')} fill="none" stroke={element.strokeColor} strokeWidth={strokeWidth} />
+    </svg>
+  )
+}
+
 export function TableRenderer({ element, scale, resourceMap }: TableRendererProps) {
   const totalColumnWidth = element.columnWidths.reduce((sum, width) => sum + width, 0)
 
@@ -281,7 +357,7 @@ export function TableRenderer({ element, scale, resourceMap }: TableRendererProp
                       colSpan={cell.columnSpan}
                       style={{
                         position: 'relative',
-                        border: `${Math.max(1, element.strokeThickness * scale)}px solid ${element.strokeColor}`,
+                        border: `${Math.max(1, element.strokeThickness * scale)}px solid transparent`,
                         padding: 0,
                         backgroundColor: cellBg,
                         whiteSpace: 'nowrap'
@@ -302,6 +378,7 @@ export function TableRenderer({ element, scale, resourceMap }: TableRendererProp
           })}
         </tbody>
       </table>
+      <TableGrid element={element} scale={scale} widthPx={element.width * scale} heightPx={element.height * scale} />
     </div>
   )
 }
