@@ -18,18 +18,24 @@ export function QuestionActivityChrome({ title, interval }: { title: string; int
   const lines = title.trim() ? title.replace(/\r\n?/g, '\n').split('\n') : []
   return <div aria-hidden='true' style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
     {lines.length > 0 && <>
-      <svg width='500' height='142' viewBox='0 0 500 142' style={{ position: 'absolute', left: 389, top: 0 }}>
+      <svg width='500' height='144' viewBox='0 0 500 144' style={{ position: 'absolute', left: 389, top: 0, overflow: 'visible' }}>
         <defs>
           <linearGradient id='question-banner-fill' x1='0' y1='0' x2='0' y2='1'>
             <stop offset='0' stopColor={BANNER_FILL_TOP} />
             <stop offset='1' stopColor={BANNER_FILL_BOTTOM} />
           </linearGradient>
         </defs>
-        <path d='M0 0 H500 L479 142 H20 Z' fill='url(#question-banner-fill)'
-          stroke={BANNER_BORDER} strokeWidth={5} strokeLinejoin='round' />
-        {/* 官方羊皮纸两侧的撕裂缺口：从边框水平向内的一道折痕（不是交叉的 X）。 */}
-        <path d='M391 31 H405 M391 115 H405 M884 52 H871 M884 110 H871'
-          fill='none' stroke={BANNER_BORDER} strokeWidth={3} strokeLinecap='round' />
+        {/* 官方横幅顶边落在画布上方（顶边描边不可见），左右/底边描边完整可见。 */}
+        <path d='M0 -3.5 H499.5 L478.5 140.5 H20.5 Z' fill='url(#question-banner-fill)'
+          stroke={BANNER_BORDER} strokeWidth={7} strokeLinejoin='round' />
+        {/* 官方右侧边框比左侧更宽、略深，像纸张卷边的暗部。 */}
+        <path d='M500.5 -3.5 L479.5 140.5' stroke='#DBAB54' strokeWidth={8} fill='none' />
+        {/* 官方羊皮纸两侧的撕裂缺口：底边贴在边框上、向内收尖的三角形。 */}
+        <path d='M2 29.5 L30 30.5 L3 35.5 Z M14.5 112.5 L30 115.5 L15 118.5 Z
+          M495 49.5 L482 52.5 L494 55.5 Z M487.5 107.5 L464 110 L486.5 112.5 Z'
+          fill={BANNER_BORDER} />
+        {/* 右侧折痕阴影 */}
+        <path d='M467.5 1 V130' stroke='#DCC37C' strokeWidth={4.5} fill='none' />
       </svg>
       <div style={{
         position: 'absolute', left: 393, top: -1, width: 492, height: 142, display: 'flex',
