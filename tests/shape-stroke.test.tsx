@@ -138,7 +138,8 @@ test('解析：PenSetting/DashStyle 显式虚线优先于线型', () => {
   const shape = parseShapeElement(node)
   assert.ok(shape)
   assert.deepEqual(shape.strokeDashes, [3.8, 2.85])
-  assert.equal(shape.strokeLineCap, 'square')
+  // 官方虚线每段是平头矩形，线端固定 `butt`（不做 Round 外扩），与 LineCap 设置无关。
+  assert.equal(shape.strokeLineCap, 'butt')
   assert.equal(shape.strokeLineJoin, 'miter')
 })
 
