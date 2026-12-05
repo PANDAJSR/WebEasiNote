@@ -363,6 +363,29 @@ function parseTextRun(runNode: Element): TextRun | null {
         };
       }
 
+      // TextFill 是官方文字填充色，优先级高于 Foreground；若为渐变则同样覆盖。
+      const fillNode = textEffectsNode.querySelector('TextFill')
+      if (fillNode) {
+        const fillBrushNode = fillNode.querySelector('FillBrush')
+        const fillColorBrush = fillBrushNode?.querySelector('ColorBrush')
+        if (fillColorBrush?.textContent) {
+          color = parseColor(fillColorBrush.textContent, true)
+        }
+        const fillGradient = fillBrushNode?.querySelector('LinearGradientBrush')
+        if (fillGradient) {
+          const stops = parseGradientStops(getElementText(fillGradient, 'GradientStops'))
+          if (stops.length > 0) {
+            gradient = {
+              startPoint: parsePoint(getElementText(fillGradient, 'StartPoint')) || { x: 0, y: 0 },
+              endPoint: parsePoint(getElementText(fillGradient, 'EndPoint')) || { x: 0, y: 1 },
+              stops,
+              opacity: parseFloat(getElementText(fillGradient, 'Opacity') || '1')
+            }
+            color = stops[stops.length - 1]?.color || color
+          }
+        }
+      }
+
       if (reflectionNode) {
         const depth = parseFloat(getElementText(reflectionNode, 'Depth') || '0.2');
         const distance = parseFloat(getElementText(reflectionNode, 'Distance') || '0');

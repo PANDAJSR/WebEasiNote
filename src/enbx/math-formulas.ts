@@ -36,6 +36,16 @@ function parseMathML(rawMathML: string): { mathML: string; fallbackText: string 
 
   normalizeMathML(mathElement)
 
+  // 官方公式使用 Cambria Math 字体族。MathML 的 UA 样式会给 <math> 固定
+  // font-family: math，继承父元素无效；若不指定，Chromium 的通用 math 字体
+  // 缺少可伸缩括号的字形装配，列向量/分段函数的大括号不会拉伸。
+  const mathFontStyle = 'font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", math, serif'
+  const existingStyle = mathElement.getAttribute('style')?.trim()
+  mathElement.setAttribute(
+    'style',
+    existingStyle ? `${existingStyle.replace(/;?$/, ';')}${mathFontStyle}` : mathFontStyle
+  )
+
   const serializer = new XMLSerializer()
   const serialized = serializer.serializeToString(mathElement)
   const fallbackText = mathElement.textContent?.replace(/\s+/g, ' ').trim() || ''

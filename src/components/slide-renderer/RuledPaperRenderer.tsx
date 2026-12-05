@@ -3,29 +3,32 @@ import { ruledPaperFontCss, RULED_PAPER_FONT } from '../../text/ruled-paper-font
 import { buildTextGradient } from './text-style-utils'
 
 /** 官方 Viewbox 内使用 96 字号、140 高的重复格线和 24 顶边距。 */
-export function getRuledPaperLayout(height: number, rowCount: number) {
+export function getRuledPaperLayout(_height: number, rowCount: number) {
   const rows = Math.max(1, rowCount)
   const naturalHeight = 140.3 * rows + 24
-  return { rows, naturalHeight, ratio: height / naturalHeight }
+  // 官方练习纸内容始终按自然尺寸绘制，元素框只负责裁剪：元素高度小于自然
+  // 高度时（用户压缩过卡片）格线与文字不会被压扁。
+  return { rows, naturalHeight, ratio: 1 as const }
 }
 
 /** 独立渲染练习纸，避免普通文本的自动换行、字体回退与段落边距改变格线对齐。 */
 export function RuledPaperRenderer({ element, scale }: { element: TextElement; scale: number }) {
   const paper = element.ruledPaper!
-  const { rows, naturalHeight, ratio } = getRuledPaperLayout(element.height, element.textLines.length)
-  const logicalWidth = element.width / ratio
+  const { rows, naturalHeight } = getRuledPaperLayout(element.height, element.textLines.length)
+  const logicalWidth = element.width
   const color = paper.lineColor
   return (
     <div aria-label="四线三格" style={{
       position: 'absolute', left: element.x * scale, top: element.y * scale,
       width: element.width * scale, height: element.height * scale,
+      overflow: 'hidden',
       boxShadow: `0 ${10 * scale}px ${24 * scale}px rgba(0, 0, 0, ${0.18 * paper.opacity})`,
       transform: element.rotation ? `rotate(${element.rotation}deg)` : undefined,
       transformOrigin: 'center center', pointerEvents: 'none'
     }}>
       <style>{ruledPaperFontCss}</style>
-      <svg width="100%" height="100%" viewBox={`0 0 ${logicalWidth} ${naturalHeight}`}
-        style={{ overflow: 'visible' }}>
+      <svg width={logicalWidth * scale} height={naturalHeight * scale}
+        viewBox={`0 0 ${logicalWidth} ${naturalHeight}`} style={{ display: 'block' }}>
         <rect width={logicalWidth} height={naturalHeight} rx="2"
           fill={paper.backgroundColor} opacity={paper.opacity} />
         <svg x="12" y="24" width={Math.max(0, logicalWidth - 24)} height={naturalHeight - 24}>

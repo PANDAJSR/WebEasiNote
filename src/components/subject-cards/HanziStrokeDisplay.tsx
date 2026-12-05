@@ -48,10 +48,14 @@ export function HanziStrokeDisplay({ character, active, children }: {
     if (active && !document.hidden) player.current?.play(mode)
   }
   return <>
-    <div style={{ ...styles.grid, width: 156, height: 156, margin: '0 12px 3px' }}>
-      <svg aria-hidden="true" viewBox="0 0 156 156" width="156" height="156" style={{ position: 'absolute', inset: 0 }}>
-        <rect x="1" y="1" width="154" height="154" fill="none" stroke="#00c881" strokeWidth="2" />
-        <path d="M78 1V155M1 78H155" fill="none" stroke="#00c881" strokeWidth="2" strokeDasharray="3 3" />
+    <div style={{ ...styles.grid, width: 158, height: 158, margin: '1px 11px 0' }}>
+      {!character && <div aria-hidden="true" style={{ position: 'absolute', textAlign: 'center',
+        fontSize: 15, lineHeight: 1.45, color: '#bfc4ca', whiteSpace: 'pre', zIndex: 0 }}>
+        {'双击输入\n汉字或词语'}
+      </div>}
+      <svg aria-hidden="true" viewBox="0 0 158 158" width="158" height="158" style={{ position: 'absolute', inset: 0 }}>
+        <rect x="1" y="1" width="156" height="156" fill="none" stroke="#00c881" strokeWidth="2" />
+        <path d="M79 1V157M1 79H157" fill="none" stroke="#00c881" strokeWidth="2" strokeDasharray="3 3" />
       </svg>
       {strokes ? <svg viewBox="0 0 300 300" width="120" height="120" role="img" aria-label={`${character} 笔顺`}
         style={styles.hanziStroke} data-stroke-index={frame.current} data-completed-strokes={frame.completed.length}>
@@ -71,11 +75,16 @@ export function HanziStrokeDisplay({ character, active, children }: {
           style={{ cursor: 'pointer' }} onClick={() => { if (!document.hidden) player.current?.highlight(index) }} />)}
       </svg> : <span style={styles.hanzi}>{character}</span>}
     </div>
-    <div style={{ height: 46, display: 'flex', alignItems: 'center', padding: '0 12px', gap: 10 }}>
+    <div style={{ height: 46, display: 'flex', alignItems: 'center', padding: '0 12px', gap: 6 }}>
       {children}
-      {(['auto', 'step'] as const).map(mode => <button key={mode} type="button" disabled={!available && !(error && active)}
-        title={title} aria-label={`${character} ${mode === 'auto' ? '连写' : '单步'}`} onClick={() => handlePlay(mode)}
-        style={{ ...styles.button, width: 40, height: 26 }}>{mode === 'auto' ? '连写' : '单步'}</button>)}
+      {(['auto', 'step'] as const).map(mode => {
+        const disabled = !available && !(error && active)
+        return <button key={mode} type="button" disabled={disabled}
+          title={title} aria-label={`${character} ${mode === 'auto' ? '连续' : '分步'}`} onClick={() => handlePlay(mode)}
+          style={{ ...styles.button, width: 42, height: 26,
+            ...(disabled ? { color: '#c9ccd2', borderColor: '#eceef3', cursor: 'default' } : {}) }}>
+          {mode === 'auto' ? '连续' : '分步'}</button>
+      })}
     </div>
   </>
 }

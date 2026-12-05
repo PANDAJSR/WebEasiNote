@@ -15,7 +15,7 @@ export function TextMarkerSpan({ marker, line, scale, absoluteLeft }: {
       left: absoluteLeft,
       top: absolute ? 0 : undefined,
       minWidth: absolute ? (line.indent || line.marginLeft || 0) * scale : undefined,
-      marginRight: absolute ? undefined : `${8 * scale}px`,
+      marginRight: absolute ? undefined : `${(marker.marginRight ?? 8) * scale}px`,
       fontFamily: marker.fontFamily,
       fontSize: (line.textMarkerStyle?.fontSize || line.textRuns[0]?.fontSize || 16) * scale,
       fontSynthesis: 'style weight',

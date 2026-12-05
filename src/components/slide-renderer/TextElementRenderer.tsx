@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import type { TextElement } from '../../enbx/parser'
 import { buildFontFamily } from '../../text/font-utils'
-import { convertSeewoLineSpacingToMultiplier } from '../../text/line-spacing'
+import { convertSeewoLineSpacingToFontMultiplier } from '../../text/line-spacing'
 import {
   buildTextGradient,
   getShadowStyle,
@@ -28,18 +28,30 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
   const enableAutoWrap = !element.ruledPaper && element.arrangingType !== 'Vertical'
   const markers = resolveTextMarkers(textLines)
   const textOuterPadding = 10 * scale
+  // Manual 文本框（Text 元素）官方顶部还带有 10px 内边距；Height 自适应文本框没有。
+  const textVerticalPadding = 10 * scale
+  const textTopPadding = textVerticalPadding
+    + (element.sizeToContent === 'Manual' && element.verticalTextAlignment === 'Top' ? 10 * scale : 0)
   const mainHeight = height * scale
   const baseWidth = (width + 2) * scale
-  const containerPadding = textOuterPadding
-  const getLineHeight = (line: TextElement['textLines'][number]): string => {
+  const containerPadding = textVerticalPadding
+  const getMaxFontRun = (line: TextElement['textLines'][number]) =>
+    line.textRuns.reduce(
+      (max, run) => (run.fontSize > max.fontSize ? run : max),
+      line.textRuns[0]
+    )
+  const getLineHeightPx = (line: TextElement['textLines'][number]): number | null => {
     if (line.fixedLineSpacing && line.fixedLineSpacing > 0) {
-      return `${line.fixedLineSpacing * scale}px`
+      return line.fixedLineSpacing * scale
     }
-    const multiplier = convertSeewoLineSpacingToMultiplier(line.lineSpacing)
-    if (multiplier) {
-      return `${multiplier}`
-    }
-    return 'normal'
+    const maxRun = getMaxFontRun(line)
+    if (!maxRun) return null
+    const multiplier = convertSeewoLineSpacingToFontMultiplier(line.lineSpacing, maxRun)
+    return multiplier ? maxRun.fontSize * scale * multiplier : null
+  }
+  const getLineHeight = (line: TextElement['textLines'][number]): string => {
+    const lineHeightPx = getLineHeightPx(line)
+    return lineHeightPx === null ? 'normal' : `${lineHeightPx}px`
   }
   const justifyContent = (() => {
     switch (element.verticalTextAlignment) {
@@ -66,11 +78,14 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
   const reflectionOpacity = hasReflection ? reflectionEffect.opacity : 0
   const reflectionDepth = hasReflection ? Math.min(1, Math.max(reflectionEffect.depth, 0.1)) : 0
   const estimateLineContentHeight = (line: TextElement['textLines'][number]): number => {
-    const maxRunFontSize = Math.max(...line.textRuns.map(run => run.fontSize * scale), 16 * scale)
+    const maxRun = getMaxFontRun(line)
+    const maxRunFontSize = maxRun ? maxRun.fontSize * scale : 16 * scale
     if (line.fixedLineSpacing && line.fixedLineSpacing > 0) {
       return line.fixedLineSpacing * scale
     }
-    const multiplier = convertSeewoLineSpacingToMultiplier(line.lineSpacing)
+    const multiplier = maxRun
+      ? convertSeewoLineSpacingToFontMultiplier(line.lineSpacing, maxRun)
+      : null
     if (multiplier) {
       return maxRunFontSize * multiplier
     }
@@ -82,14 +97,16 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
   )
   const availableHeight = Math.max(mainHeight - containerPadding * 2, 0)
   const contentTopOffset = (() => {
-    if (element.sizeToContent !== 'Manual' || availableHeight <= contentHeight) return containerPadding
+    if (element.sizeToContent !== 'Manual' || availableHeight <= contentHeight) {
+      return element.verticalTextAlignment === 'Top' ? textTopPadding : containerPadding
+    }
     switch (element.verticalTextAlignment) {
       case 'Center':
         return containerPadding + (availableHeight - contentHeight) / 2
       case 'Bottom':
         return containerPadding + (availableHeight - contentHeight)
       default:
-        return containerPadding
+        return textTopPadding
     }
   })()
   const textBottom = contentTopOffset + contentHeight
@@ -114,8 +131,10 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
     minHeight: mainHeight,
     height: mainHeight,
     boxSizing: 'border-box',
-    padding: containerPadding,
-    paddingRight: containerPadding,
+    paddingTop: textTopPadding,
+    paddingBottom: textVerticalPadding,
+    paddingLeft: textOuterPadding,
+    paddingRight: textOuterPadding,
     overflow: 'visible',
     pointerEvents: 'none',
     display: 'flex',
@@ -137,12 +156,20 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
         const alignmentPaddingLeft = 0
         const alignmentPaddingRight = 0
         const hasRenderableText = line.textRuns.some(run => run.text.replace(/[\r\n]/g, '').length > 0)
+        const lineHeightPx = getLineHeightPx(line)
+        const explicitVisualLineCount = line.lines?.length ?? 0
+        // 浏览器会在 line-height 之上再叠加字体外部行距，导致实际行高偏大；官方按
+        // LineSpacing 计算出的行高是精确值，因此对已知换行结果显式锁定行盒高度。
+        const explicitLineHeight = lineHeightPx !== null && explicitVisualLineCount === 1
+          ? lineHeightPx
+          : undefined
         return (
           <div
             key={lineIndex}
             style={{
               width: '100%',
               position: 'relative',
+              height: explicitLineHeight,
               paddingLeft: basePaddingLeft + alignmentPaddingLeft,
               paddingRight: alignmentPaddingRight,
               textAlign: alignment,
@@ -187,6 +214,7 @@ function TextElementContent({ element, scale }: { element: TextElement; scale: n
                     key={vLineIdx}
                     style={{
                       display: isMultiLineProperty ? 'block' : 'inline',
+                      height: isMultiLineProperty ? lineHeightPx ?? undefined : undefined,
                       whiteSpace: isMultiLineProperty ? 'pre' : (enableAutoWrap ? 'pre-wrap' : 'nowrap')
                     }}
                   >

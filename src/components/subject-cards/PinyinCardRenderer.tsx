@@ -4,7 +4,7 @@ import { PronounceButton } from './PronounceButton'
 import { SubjectCardFrame } from './SubjectCardFrame'
 import { findPronounceSource } from './chinese-pronunciation'
 import { pinyinTones } from './pinyin-tones'
-import { brand, chineseFont, subjectStyles as styles } from './styles'
+import { brand, pinyinFont, subjectStyles as styles } from './styles'
 
 function PinyinSyllable({ info, active, resourceMap, sentence, initiallyExpanded }: {
   info: PinyinInfo; active: boolean; resourceMap: Record<string, string>; sentence: boolean; initiallyExpanded: boolean
@@ -18,10 +18,11 @@ function PinyinSyllable({ info, active, resourceMap, sentence, initiallyExpanded
     setExpanded(false)
     setPopup(false)
   }
-  return <div style={{ display: 'flex', position: 'relative', height: 170 }}>
-    <div style={{ minWidth: sentence ? 120 : 162, display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative' }}>
+  return <div style={{ display: 'flex', position: 'relative', height: 170, minWidth: 0,
+    flex: sentence ? '1 1 0' : undefined }}>
+    <div style={{ minWidth: sentence ? 0 : 162, width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative' }}>
       <div style={{ height: 134, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: sentence ? '0 8px' : '0 36px' }}>
-        <span style={{ fontFamily: chineseFont, fontSize: 72, lineHeight: '110px', marginTop: -13, whiteSpace: 'nowrap' }}>{selected}</span>
+        <span style={{ fontFamily: pinyinFont, fontSize: 72, lineHeight: '110px', marginTop: -13, whiteSpace: 'nowrap' }}>{selected}</span>
         <span style={{ position: 'absolute', right: 0, opacity: .85 }}>
           <PronounceButton source={findPronounceSource(info.pronounceList, selected)} resourceMap={resourceMap}
             active={active} label={`播放 ${selected} 发音`} />
@@ -34,14 +35,14 @@ function PinyinSyllable({ info, active, resourceMap, sentence, initiallyExpanded
           onClick={() => sentence ? setPopup(value => !value) : setExpanded(value => !value)}>声调{sentence ? ' ▾' : ''}</button>
         {sentence && popup && <div role="listbox" aria-label={`${info.pinyin} 声调候选`} style={styles.popup}>
           {tones.map(tone => <button key={tone} type="button" role="option" aria-selected={tone === selected}
-            style={{ ...styles.flat, display: 'block', width: 90, height: 30, fontSize: 19, fontFamily: chineseFont,
+            style={{ ...styles.flat, display: 'block', width: 90, height: 30, fontSize: 19, fontFamily: pinyinFont,
               background: tone === selected ? '#eceef3' : '#ffffff' }} onClick={() => handleSelect(tone)}>{tone}</button>)}
         </div>}
       </div>
     </div>
     {!sentence && expanded && tones.map(tone => <div key={tone} style={{ minWidth: 90, textAlign: 'center' }}>
       <div style={{ height: 134, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <span style={{ fontFamily: chineseFont, fontSize: 72, marginTop: -14 }}>{tone}</span>
+        <span style={{ fontFamily: pinyinFont, fontSize: 72, marginTop: -14 }}>{tone}</span>
         <PronounceButton source={findPronounceSource(info.pronounceList, tone)} resourceMap={resourceMap} active={active} label={`播放 ${tone} 发音`} />
       </div>
       <button type="button" disabled={!active} style={{ ...styles.button, color: tone === selected ? brand : '#626773' }}
@@ -64,7 +65,7 @@ export function PinyinCardRenderer({ element, scale, resourceMap, active }: {
         <div style={{ position: 'absolute', inset: '34px 0', borderTop: `2px solid ${element.lineColor}`,
           borderBottom: `2px solid ${element.lineColor}`, opacity: .5 }} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-around' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-around', width: '100%' }}>
         {element.pinyins.map((info, index) => <PinyinSyllable key={`${index}-${info.pinyin}`} info={info} sentence={sentence}
           initiallyExpanded={!sentence && element.isTonePinyinsVisible} active={active} resourceMap={resourceMap} />)}
       </div>

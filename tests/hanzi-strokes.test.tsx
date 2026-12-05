@@ -128,8 +128,8 @@ test('资源失败可重试，同分片复用，组件加载、离页及静态�
     await act(async () => { pending.shift()!(Response.json(shard)); await duplicate })
     assert.ok(container.querySelector('svg[aria-label="永 笔顺"]'))
     assert.equal(document.hidden, false)
-    assert.equal((container.querySelector('[aria-label="永 单步"]') as HTMLButtonElement).disabled, false)
-    await act(async () => container.querySelector('[aria-label="永 单步"]')!.dispatchEvent(
+    assert.equal((container.querySelector('[aria-label="永 分步"]') as HTMLButtonElement).disabled, false)
+    await act(async () => container.querySelector('[aria-label="永 分步"]')!.dispatchEvent(
       new dom.MouseEvent('click', { bubbles: true }) as unknown as Event))
     assert.equal(container.querySelector('[data-stroke-index]')?.getAttribute('data-stroke-index'), '0')
     assert.ok(container.querySelector('mask path[stroke-width="40"]'))
@@ -138,7 +138,7 @@ test('资源失败可重试，同分片复用，组件加载、离页及静态�
     assert.equal(container.querySelector('mask'), null)
     assert.equal(time.pending, 0)
     Object.defineProperty(document, 'hidden', { configurable: true, value: false })
-    await act(async () => (container.querySelector('[aria-label="永 连写"]') as HTMLButtonElement).click())
+    await act(async () => (container.querySelector('[aria-label="永 连续"]') as HTMLButtonElement).click())
     assert.ok(container.querySelector('mask'))
     await act(async () => root.render(<HanziStrokeDisplay character="永" active={false}>笔画</HanziStrokeDisplay>))
     assert.equal(container.querySelector('mask'), null)

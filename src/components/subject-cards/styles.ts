@@ -2,6 +2,8 @@ import type { CSSProperties } from 'react'
 
 export const brand = '#00c881'
 export const chineseFont = '"楷体_GB2312", KaiTi, "楷体", serif'
+/** 拼音卡片正音使用无衬线字体，且需要含带调韵母预组合字形（楷体缺少，会拆成错位的组合符）。 */
+export const pinyinFont = '"Microsoft YaHei", "微软雅黑", Arial, sans-serif'
 export const subjectStyles: Record<string, CSSProperties> = {
   card: { boxSizing: 'border-box', background: '#ffffff', color: '#191d26',
     borderRadius: 2, boxShadow: '0 0 17px #00000012', display: 'flex', flexDirection: 'column',

@@ -1,7 +1,7 @@
 import type { ShapeElement } from '../../enbx/shapes'
 import { buildFontFamily } from '../../text/font-utils'
 import { resolveTextMarkers } from '../../text/text-markers'
-import { convertSeewoLineSpacingToMultiplier } from '../../text/line-spacing'
+import { convertSeewoLineSpacingToFontMultiplier } from '../../text/line-spacing'
 
 function buildTextGradient(run: NonNullable<ShapeElement['inlineText']>[number]['textRuns'][number]): string | undefined {
   const gradient = run.gradient
@@ -27,15 +27,21 @@ export function ShapeInlineText({ element, scale, visualPadding }: { element: Sh
 
     const markers = resolveTextMarkers(inlineText)
 
-    const getLineHeight = (line: NonNullable<ShapeElement['inlineText']>[number]): string => {
+    const getLineHeightPx = (line: NonNullable<ShapeElement['inlineText']>[number]): number | null => {
       if (line.fixedLineSpacing && line.fixedLineSpacing > 0) {
-        return `${line.fixedLineSpacing * scale}px`
+        return line.fixedLineSpacing * scale
       }
-      const multiplier = convertSeewoLineSpacingToMultiplier(line.lineSpacing)
-      if (multiplier) {
-        return `${multiplier}`
-      }
-      return 'normal'
+      const maxRun = line.textRuns.reduce(
+        (max, run) => (run.fontSize > max.fontSize ? run : max),
+        line.textRuns[0]
+      )
+      if (!maxRun) return null
+      const multiplier = convertSeewoLineSpacingToFontMultiplier(line.lineSpacing, maxRun)
+      return multiplier ? maxRun.fontSize * scale * multiplier : null
+    }
+    const getLineHeight = (line: NonNullable<ShapeElement['inlineText']>[number]): string => {
+      const lineHeightPx = getLineHeightPx(line)
+      return lineHeightPx === null ? 'normal' : `${lineHeightPx}px`
     }
 
     return (
@@ -58,6 +64,10 @@ export function ShapeInlineText({ element, scale, visualPadding }: { element: Sh
           (() => {
             const hasRenderableText = line.textRuns.some(run => run.text.replace(/[\r\n]/g, '').length > 0)
             const firstRun = line.textRuns[0]
+            const lineHeightPx = getLineHeightPx(line)
+            const hasExplicitBreak = line.textRuns.some(run => /[\r\n]/.test(run.text))
+            const forceLineHeight = lineHeightPx !== null && !hasExplicitBreak
+              && !(line.lines && line.lines.length > 1)
 
             return (
               <div
@@ -65,6 +75,7 @@ export function ShapeInlineText({ element, scale, visualPadding }: { element: Sh
                 style={{
                   width: '100%',
                   position: 'relative',
+                  height: forceLineHeight ? lineHeightPx : undefined,
                   paddingLeft: (line.marginLeft || 0) * scale + extraHorizontalPadding,
                   paddingRight: extraHorizontalPadding,
                   textAlign: line.textAlignment.toLowerCase() as 'left' | 'center' | 'right',

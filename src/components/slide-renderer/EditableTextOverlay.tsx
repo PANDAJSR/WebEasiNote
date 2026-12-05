@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { TextLine, TextRun } from '../../enbx/parser'
 import { buildFontFamily } from '../../text/font-utils'
-import { convertSeewoLineSpacingToMultiplier } from '../../text/line-spacing'
+import { convertSeewoLineSpacingToFontMultiplier } from '../../text/line-spacing'
 import type { TextSelectionRange } from '../text-style-commands'
 
 interface EditableTextOverlayProps {
@@ -37,8 +37,13 @@ function getLineHeight(line: TextLine): string {
   if (line.fixedLineSpacing && line.fixedLineSpacing > 0) {
     return `${line.fixedLineSpacing}px`
   }
-  const multiplier = convertSeewoLineSpacingToMultiplier(line.lineSpacing)
-  if (multiplier) return `${multiplier}`
+  const maxRun = line.textRuns.reduce(
+    (max, run) => (run.fontSize > max.fontSize ? run : max),
+    line.textRuns[0]
+  )
+  if (!maxRun) return 'normal'
+  const multiplier = convertSeewoLineSpacingToFontMultiplier(line.lineSpacing, maxRun)
+  if (multiplier) return `${maxRun.fontSize * multiplier}px`
   return 'normal'
 }
 

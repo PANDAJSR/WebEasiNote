@@ -1,6 +1,9 @@
 import type { CSSProperties } from 'react'
-import type { TableElement, TextRun } from '../types'
+import type { TableElement, TextLine, TextRun } from '../types'
 import { buildFontFamily } from '../text/font-utils'
+import { convertSeewoLineSpacingToFontMultiplier } from '../text/line-spacing'
+import { sliceLineRunsByLineProperties } from './slide-renderer/text-layout-utils'
+import { buildTextGradient, getShadowStyle, getTextStrokeStyle } from './slide-renderer/text-style-utils'
 
 interface TableRendererProps {
   element: TableElement
@@ -34,38 +37,77 @@ function getRunColor(run: TextRun): string {
   return run.color
 }
 
+function getCellLineHeight(line: TextLine, scale: number): number | null {
+  if (line.fixedLineSpacing && line.fixedLineSpacing > 0) {
+    return line.fixedLineSpacing * scale
+  }
+  const maxRun = line.textRuns.reduce(
+    (max, run) => (run.fontSize > max.fontSize ? run : max),
+    line.textRuns[0]
+  )
+  if (!maxRun) return null
+  const multiplier = convertSeewoLineSpacingToFontMultiplier(line.lineSpacing, maxRun)
+  return multiplier ? maxRun.fontSize * scale * multiplier : null
+}
+
 function renderCellContent(element: TableElement, rowIndex: number, cellIndex: number, scale: number) {
   const cell = element.rows[rowIndex][cellIndex]
   return (
     <div>
-      {cell.textLines.map((line, lineIndex) => (
-        <div
-          key={`${lineIndex}`}
-          style={{
-            lineHeight: '1.2',
-            marginBottom: lineIndex === cell.textLines.length - 1 ? 0 : 2 * scale,
-            textAlign: getTextAlign(line.textAlignment),
-            whiteSpace: 'nowrap'
-          }}
-        >
-          {line.textRuns.map((run, runIndex) => (
-            <span
-              key={`${lineIndex}-${runIndex}`}
-              style={{
-                fontFamily: buildFontFamily(run.fontFamily),
-                fontSize: run.fontSize * scale,
-                fontStyle: run.fontStyle,
-                fontWeight: run.fontWeight,
-                color: getRunColor(run),
-                textDecoration: run.decoration === 'Underline' ? 'underline' : 'none',
-                whiteSpace: 'nowrap'
-              }}
-            >
-              {run.text}
-            </span>
-          ))}
-        </div>
-      ))}
+      {cell.textLines.map((line, lineIndex) => {
+        // 单元格 LineProperty 记录了官方换行位置；按它切片才能与官方一致地多行显示。
+        const visualLines = sliceLineRunsByLineProperties(line.textRuns, line.lines)
+        const isMultiLine = visualLines.length > 1
+        const lineHeightPx = getCellLineHeight(line, scale)
+        return (
+          <div
+            key={`${lineIndex}`}
+            style={{
+              marginBottom: lineIndex === cell.textLines.length - 1 ? 0 : 2 * scale,
+              textAlign: getTextAlign(line.textAlignment)
+            }}
+          >
+            {visualLines.map((visualLine, visualIndex) => (
+              <div
+                key={`${lineIndex}-${visualIndex}`}
+                style={{
+                  display: isMultiLine ? 'block' : 'inline',
+                  lineHeight: lineHeightPx ? `${lineHeightPx}px` : '1.2',
+                  whiteSpace: isMultiLine ? 'pre' : 'normal'
+                }}
+              >
+                {visualLine.runs.map((run, runIndex) => {
+                  const gradient = buildTextGradient(run)
+                  const stroke = getTextStrokeStyle(run, scale)
+                  return (
+                    <span
+                      key={`${lineIndex}-${visualIndex}-${runIndex}`}
+                      style={{
+                        fontFamily: buildFontFamily(run.fontFamily),
+                        fontSize: run.fontSize * scale,
+                        fontStyle: run.fontStyle,
+                        fontWeight: run.fontWeight,
+                        color: gradient ? 'transparent' : getRunColor(run),
+                        backgroundImage: gradient,
+                        backgroundClip: gradient ? 'text' : undefined,
+                        WebkitBackgroundClip: gradient ? 'text' : undefined,
+                        WebkitTextFillColor: gradient ? 'transparent' : undefined,
+                        textDecoration: run.decoration === 'Underline' ? 'underline' : 'none',
+                        textShadow: getShadowStyle(run, scale),
+                        WebkitTextStrokeWidth: stroke.WebkitTextStrokeWidth,
+                        WebkitTextStrokeColor: stroke.WebkitTextStrokeColor,
+                        whiteSpace: isMultiLine ? 'pre' : 'normal'
+                      }}
+                    >
+                      {run.text}
+                    </span>
+                  )
+                })}
+              </div>
+            ))}
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -114,10 +156,12 @@ export function TableRenderer({ element, scale }: TableRendererProps) {
         <tbody>
           {element.rows.map((row, rowIndex) => {
             const rowHeight = element.rowHeights[rowIndex]
+            // 官方行斑马纹按“行索引”取 RowSkins（首行由 HeaderFill 覆盖），
+            // 而不是从数据行重新从第 0 个配色开始。
             const rowFillColor = rowIndex === 0
               ? element.headerFillColor
               : element.rowFillColors.length > 0
-                ? element.rowFillColors[(rowIndex - 1) % element.rowFillColors.length]
+                ? element.rowFillColors[rowIndex % element.rowFillColors.length]
                 : undefined
 
             return (

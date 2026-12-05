@@ -8,6 +8,7 @@ interface VideoRendererProps {
   isCurrentSlide: boolean
   currentSlideNumber: number
   sourceSlideNumber: number
+  isEditMode?: boolean
 }
 
 /**
@@ -19,7 +20,8 @@ export function VideoRenderer({
   resourceMap,
   isCurrentSlide,
   currentSlideNumber,
-  sourceSlideNumber
+  sourceSlideNumber,
+  isEditMode = false
 }: VideoRendererProps) {
   const {
     x,
@@ -34,10 +36,12 @@ export function VideoRenderer({
     isLoopPlay,
     isAutoPlay,
     isCrossSlidePlay,
-    stopPlayPageNumber
+    stopPlayPageNumber,
+    thumbnailSourceId
   } = element
   const [videoUrl, setVideoUrl] = useState<string | null>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
+  const thumbnailUrl = thumbnailSourceId ? resourceMap[thumbnailSourceId] : undefined
 
   const canCrossSlideContinue = isCrossSlidePlay
     && currentSlideNumber > sourceSlideNumber
@@ -61,6 +65,28 @@ export function VideoRenderer({
     if (!videoRef.current || shouldKeepPlaying) return
     videoRef.current.pause()
   }, [shouldKeepPlaying])
+
+  // 编辑/静态预览态与官方一致：显示 Thumbnail 预览帧并铺满元素区域，
+  // 不渲染原生播放器控件（否则会出现控制条与黑边）。
+  if (isEditMode && thumbnailUrl) {
+    return (
+      <img
+        src={thumbnailUrl}
+        alt={mediaName || '视频'}
+        draggable={false}
+        style={{
+          position: 'absolute',
+          left: x * scale,
+          top: y * scale,
+          width: width * scale,
+          height: height * scale,
+          objectFit: 'fill',
+          transform: rotation ? `rotate(${rotation}deg)` : undefined,
+          transformOrigin: 'center center'
+        }}
+      />
+    )
+  }
 
   if (!videoUrl) {
     return (
@@ -89,6 +115,7 @@ export function VideoRenderer({
     <video
       ref={videoRef}
       src={videoUrl}
+      poster={thumbnailUrl}
       controls
       loop={isLoopPlay}
       autoPlay={isAutoPlay}

@@ -7,8 +7,8 @@ export function resolvePronounceUrl(source: string, resourceMap: Record<string, 
   return resourceMap[key] || (/^https?:\/\//i.test(key) ? key : undefined)
 }
 
-export function PronounceButton({ source, resourceMap, active, label = '播放发音' }: {
-  source: string; resourceMap: Record<string, string>; active: boolean; label?: string
+export function PronounceButton({ source, resourceMap, active, label = '播放发音', showInactive = false }: {
+  source: string; resourceMap: Record<string, string>; active: boolean; label?: string; showInactive?: boolean
 }) {
   const url = resolvePronounceUrl(source, resourceMap)
   const ref = useRef<HTMLAudioElement>(null)
@@ -26,6 +26,9 @@ export function PronounceButton({ source, resourceMap, active, label = '播放�
   useEffect(() => {
     if (!active) { request.current++; ref.current?.pause(); setPlaying(false) }
   }, [active])
+  // 官方静态预览中发音按钮属于交互态控件（悬停/授课时）才出现，编辑态截图不应显示。
+  // 汉字卡片是例外：空卡片右上角会保留一个禁用的发音入口。
+  if (!active && !showInactive) return null
   const handlePlay = async () => {
     const audio = ref.current
     if (!audio || !url || !allowed.current) return

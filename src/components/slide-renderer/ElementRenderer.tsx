@@ -116,6 +116,7 @@ export function ElementRenderer({
           isCurrentSlide={slideIndex === currentIndex}
           currentSlideNumber={currentIndex + 1}
           sourceSlideNumber={slideIndex + 1}
+          isEditMode={isEditMode}
         />
       )
     case 'flash':

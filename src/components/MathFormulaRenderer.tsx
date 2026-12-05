@@ -7,7 +7,9 @@ interface MathFormulaRendererProps {
 }
 
 export function MathFormulaRenderer({ element, scale }: MathFormulaRendererProps) {
-  const baseFontSize = Math.max(14, Math.min(element.width, element.height) * 0.35) * scale
+  // 官方客户端的公式字号固定（约 62px），元素宽高是排版后的自然包围盒，
+  // 所以不能按元素尺寸推算字号，否则两行的分段函数会被整体缩小。
+  const baseFontSize = 62 * scale
   const contentRef = useRef<HTMLDivElement>(null)
   const [fit, setFit] = useState(1)
 
@@ -21,7 +23,8 @@ export function MathFormulaRenderer({ element, scale }: MathFormulaRendererProps
       const width = content.offsetWidth
       const height = content.offsetHeight
       if (width > 0 && height > 0) {
-        setFit(Math.min(element.width * scale / (width + 1), element.height * scale / (height + 1)))
+        // 只缩小不放大：元素框通常比公式本身大一圈（官方留白），放大反而失真。
+        setFit(Math.min(1, element.width * scale / (width + 1), element.height * scale / (height + 1)))
       }
     }
     measure()
@@ -41,7 +44,7 @@ export function MathFormulaRenderer({ element, scale }: MathFormulaRendererProps
     transformOrigin: 'center center',
     display: 'flex',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
     color: element.color,
     fontSize: baseFontSize,
     fontFamily: '"Cambria Math", "STIX Two Math", math, serif',
@@ -66,7 +69,8 @@ export function MathFormulaRenderer({ element, scale }: MathFormulaRendererProps
           flexShrink: 0,
           width: 'max-content',
           whiteSpace: 'nowrap',
-          transform: `scale(${fit})`,
+          // 官方公式框的墨迹略低于几何中心（基线定位），约 5% 内容高度。
+          transform: `translateY(5%) scale(${fit})`,
           transformOrigin: 'center center',
           display: 'inline-flex',
           alignItems: 'center',

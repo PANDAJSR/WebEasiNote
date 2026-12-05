@@ -12,7 +12,7 @@ export function ClassicalWorkRenderer({ element, scale, active }: {
   const [authorOpen, setAuthorOpen] = useState(element.showAuthorIntroduction)
   return <SubjectCardFrame element={element} scale={scale} active={active} label={`古诗词 ${element.title}`}
     style={{ background: 'transparent', boxShadow: 'none', fontFamily: 'KaiTi, "楷体", serif' }}>
-    <div style={{ position: 'absolute', inset: '50px 70px 0 50px', overflow: 'auto', textAlign: 'center' }}>
+    <div style={{ position: 'absolute', inset: '100px 70px 0 50px', overflow: 'auto', textAlign: 'center' }}>
       <button type="button" disabled={!active} style={{ ...styles.flat, fontSize: 60, color: element.themeColor, maxWidth: 1080 }}
         aria-expanded={titleOpen} onClick={() => setTitleOpen(value => !value)}>{element.title}<span style={{ fontSize: 18, color: '#969ca3' }}> ▾</span></button>
       {titleOpen && <div style={{ background: '#0000000f', textAlign: 'left', fontSize: 24, padding: '5px 12px' }}>{element.introduction}</div>}
