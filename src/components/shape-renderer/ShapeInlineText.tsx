@@ -1,6 +1,7 @@
 import type { ShapeElement } from '../../enbx/shapes'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { buildFontFamily, getSyntheticBoldLetterSpacingPx } from '../../text/font-utils'
+import { renderEmojiText } from '../../text/emoji-text'
 import { resolveTextMarkers } from '../../text/text-markers'
 import { sliceLineRunsByLineProperties } from '../slide-renderer/text-layout-utils'
 import {
@@ -213,7 +214,7 @@ export function ShapeInlineText({ element, scale, visualPadding }: { element: Sh
                             lineBreak: 'anywhere'
                           }}
                         >
-                          {run.text}
+                          {renderEmojiText(run.text)}
                         </span>
                       )
                     })

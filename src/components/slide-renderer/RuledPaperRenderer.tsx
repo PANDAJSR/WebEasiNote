@@ -1,6 +1,7 @@
 import type { TextElement } from '../../types'
 import { ruledPaperFontCss, RULED_PAPER_FONT } from '../../text/ruled-paper-font'
 import { buildTextGradient } from './text-style-utils'
+import { renderEmojiText } from '../../text/emoji-text'
 
 /** 官方 Viewbox 内使用 96 字号、140 高的重复格线和 24 顶边距。 */
 export function getRuledPaperLayout(_height: number, rowCount: number) {
@@ -52,7 +53,7 @@ export function RuledPaperRenderer({ element, scale }: { element: TextElement; s
                       fontSize: run.fontSize,
                       opacity: run.opacity ?? 1,
                       textDecoration: run.decoration === 'Underline' ? 'underline' : undefined }}>
-                      {run.text}
+                      {renderEmojiText(run.text)}
                     </span>
                   ))}
                   {!line.textRuns.some(run => run.text) && '\u00a0'}

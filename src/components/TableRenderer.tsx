@@ -4,6 +4,7 @@ import { buildFontFamily, getSyntheticBoldLetterSpacingPx } from '../text/font-u
 import { convertSeewoLineSpacingToFontMultiplier, resolveWpfRenderingFontLineSpacing } from '../text/line-spacing'
 import { sliceLineRunsByLineProperties } from './slide-renderer/text-layout-utils'
 import { buildTextGradient, getShadowStyle, getTextStrokeStyle } from './slide-renderer/text-style-utils'
+import { renderEmojiText } from '../text/emoji-text'
 
 interface TableRendererProps {
   element: TableElement
@@ -203,7 +204,7 @@ function renderCellContent(
                         whiteSpace: isMultiLine ? 'pre' : 'normal'
                       }}
                     >
-                      {run.text}
+                      {renderEmojiText(run.text)}
                     </span>
                   )
                 })}

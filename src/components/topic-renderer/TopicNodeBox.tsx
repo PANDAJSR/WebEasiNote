@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { resolveTextMarkers } from '../../text/text-markers'
 import { buildFontFamily } from '../../text/font-utils'
+import { renderEmojiText } from '../../text/emoji-text'
 import type { TextLine, TextRun } from '../../types'
 import {
   buildTextGradient,
@@ -247,7 +248,7 @@ export function TopicNodeBox({
                       whiteSpace: 'pre'
                     }}
                   >
-                    {run.text}
+                    {renderEmojiText(run.text)}
                   </span>
                 )
               })

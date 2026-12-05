@@ -65,6 +65,8 @@ const save = () => writeVisualReport(output, report, previewCache)
 
 async function screenshot(page: Page) {
   const locator = page.locator('#visual-slide')
+  // 等待内嵌/异步字体解码完成，避免截到回退字形的首帧。
+  await page.evaluate(() => document.fonts.ready).catch(() => undefined)
   await page.waitForTimeout(options.settle)
   let previous = '', identical = 0
   let image: Buffer = Buffer.alloc(0)
