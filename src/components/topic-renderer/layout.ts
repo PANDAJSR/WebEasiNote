@@ -71,9 +71,12 @@ export function getNodeVisualSize(
   const extraWidth = isRoot
     ? ROOT_NODE_EXTRA_WIDTH
     : (level <= 1 ? FIRST_LEVEL_NODE_EXTRA_WIDTH : CHILD_NODE_EXTRA_WIDTH)
-  // `SizeToContent=WidthAndHeight` 时官方按文本重新测量外框，解析出的
+  // `SizeToContent=WidthAndHeight` 时官方会按文本重新测量外框，解析出的
   // `ContentWidth/ContentHeight` 只是上次保存时的缓存，可能过期（如 `元旦` 的 96×36）。
-  const autoWidth = sizeToContent === 'WidthAndHeight'
+  // 但实测多级思维导图的保存宽度与官方渲染一致，直接用文本估算会随字符增多产生
+  // 累计偏差（深层节点整体偏移）；因此宽度优先采用保存的 `ContentWidth`，高度
+  // 仍对非根 `WidthAndHeight` 节点按文本重测，避免过期高度。
+  const autoHeight = sizeToContent === 'WidthAndHeight' && !isRoot
 
   // 官方 `ArrangingType=Mongolian` 竖排：ContentWidth 是单列横向厚度，
   // ContentHeight 是字符自上而下累加的高度，外框宽度同样补层级额外宽。
@@ -90,13 +93,11 @@ export function getNodeVisualSize(
   }
 
   const textBlockSize = estimateTextBlockSize(textLines, text, fontSize)
-  const contentAreaWidth = autoWidth
-    ? textBlockSize.width
-    : (contentWidth > 0 ? contentWidth : textBlockSize.width)
+  const contentAreaWidth = contentWidth > 0 ? contentWidth : textBlockSize.width
   // `WidthAndHeight` 的节点高度同样按文本重新测量；保存的 `ContentWidth/Height`
   // 可能只是创建时的默认值（`元旦` 为 96×36）。根节点外框另有更大的上下留白，
   // 继续使用解析出的 `ContentHeight` 才能与官方一致。
-  const contentAreaHeight = autoWidth && !isRoot
+  const contentAreaHeight = autoHeight
     ? Math.ceil(textBlockSize.height) + TOPIC_NODE_VERTICAL_PADDING
     : (contentHeight > 0 ? contentHeight : textBlockSize.height)
   return {
