@@ -94,7 +94,10 @@ const server = await createServer({ root, configFile: false, esbuild: { jsx: 'au
 let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined
 try {
   await server.listen()
-  browser = await chromium.launch({ channel: values.channel })
+  // 官方预览由 WPF 渲染，文本使用灰度抗锯齿；Chromium 默认在 Windows 上使用
+  // LCD 次像素抗锯齿（红蓝彩边），会让字符边缘产生系统性差异。截图环境关闭
+  // LCD 文本后与官方使用同一种抗锯齿模式，比较的是真实的字形/排版而非 AA 模式。
+  browser = await chromium.launch({ channel: values.channel, args: ['--disable-lcd-text'] })
   report.environment.browser = browser.version()
   const base = server.resolvedUrls!.local[0]
   for (const file of [...files].sort()) {
