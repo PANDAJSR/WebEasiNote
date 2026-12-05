@@ -42,10 +42,20 @@ export function MathFunctionRenderer({ element, scale, active }: {
       <g clipPath={`url(#${clip})`}>
         {mesh && [0, 1].map(axis => lines(axis).map(i => {
           const pos = origin[axis] + i * grid[axis]
-          return <path key={`${axis}-${i}`} d={axis ? `M0 ${pos}H${size}` : `M${pos} 0V${size}`} stroke={i % element.tagStep[axis] === 0 ? '#dfdfdf' : '#f6f6f6'} strokeWidth={i % element.tagStep[axis] === 0 ? 2 : 1} shapeRendering='crispEdges' />
+          // 官方 1px 网格在设备像素上呈 2px；主/次网格都用低透明度黑叠加，
+          // 交叉处会自然变深（主×主约 199、次×次约 239）。
+          const major = i % element.tagStep[axis] === 0
+          const start = Math.round(pos)
+          return axis
+            ? <rect key={`${axis}-${i}`} x={0} y={start} width={size} height={2}
+              fill='#808080' fillOpacity={major ? 0.25 : 0.065} shapeRendering='crispEdges' />
+            : <rect key={`${axis}-${i}`} x={start} y={0} width={2} height={size}
+              fill='#808080' fillOpacity={major ? 0.25 : 0.065} shapeRendering='crispEdges' />
         }))}
         {element.showTypes.includes('CoordinateAxes') && <g stroke="#464646" fill="#464646" strokeWidth={1}>
-          <path d={`M0 ${origin[1]}H${size}M${origin[0]} 0V${size}`} fill="none" />
+          {/* 官方纵轴比横轴浅且都是 2px：纵轴 #9E9E9E、横轴 #191D26。 */}
+          <rect x={Math.round(origin[0])} y={0} width={2} height={size} fill='#9e9e9e' stroke='none' shapeRendering='crispEdges' />
+          <rect x={0} y={Math.round(origin[1])} width={size} height={2} fill='#a2a2a2' stroke='none' shapeRendering='crispEdges' />
           <path d={`M${size} ${origin[1]}l-5 -3v6zM${origin[0]} 0l-3 5h6z`} stroke="none" />
           <text x={size - 7} y={origin[1] - 8} fontSize="12" stroke="none">x</text><text x={origin[0] - 18} y="10" fontSize="12" stroke="none">y</text>
         </g>}
