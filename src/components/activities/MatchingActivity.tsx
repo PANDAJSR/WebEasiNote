@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { PointerEvent as ReactPointerEvent } from 'react'
-import { Button } from 'antd'
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
 import type { ActivityDefinition, ActivityElement, SlideElement } from '../../types'
 import { checkMatchingAnswers, clearWrongMatchingPlacements, placeMatchingMaterial } from '../../viewer/activities/matching'
 import { matchingSession } from '../../viewer/activities/matching-session'
@@ -10,6 +9,9 @@ import { ActivityElementRenderer } from './ActivityElementRenderer'
 import { matchingStyles as styles } from './matching-styles'
 import { useMatchingMotion } from './useMatchingMotion'
 import { MatchingResult } from './MatchingResult'
+
+const BASE = (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/')
+const generalAsset = (name: string) => `${BASE}activity-ui/general/${name}`
 
 interface Point { x: number; y: number }
 interface Gesture { id: string; pointer: number; start: Point; origin: Point; node: HTMLElement }
@@ -29,6 +31,8 @@ export function MatchingActivity({ definition, elements, resourceMap, active, wi
   const suppressClick = useRef(false)
   const config = definition.matching!
   const session = matchingSession(definition)
+  // 官方活动控件按 1920×1080 设计坐标，换算到幻灯片坐标后随画布缩放。
+  const unit = width / 1920
   const update = () => refresh(value => value + 1)
   const members = elements.filter((element): element is ActivityElement => element.type === 'activity'
     && element.activityId === definition.id)
@@ -151,6 +155,24 @@ export function MatchingActivity({ definition, elements, resourceMap, active, wi
     onClickCapture={event => {
       if (suppressClick.current) { suppressClick.current = false; event.preventDefault(); event.stopPropagation() }
     }}>
+    <style>{`
+      @keyframes matching-true-pop {
+        0% { opacity: 0; transform: scale(1.5); }
+        6.5% { opacity: 1; }
+        10.4% { transform: scale(0.9); }
+        14.3% { transform: scale(1.1); }
+        33% { transform: scale(1); }
+        47.8% { transform: scale(1); }
+        73.9% { transform: scale(0.5); opacity: 1; }
+        85%, 100% { transform: scale(0.5); opacity: 0; }
+      }
+      @keyframes matching-true-fade { from { opacity: 0; } to { opacity: 1; } }
+      /* 官方 TrueTip 在 1.1s 后飞向 EndPoint，同时缩到 0.5 消失。 */
+      @keyframes matching-true-fly {
+        0%, 47.8% { transform: translate(0, 0); }
+        73.9%, 100% { transform: translate(var(--matching-fly-x), var(--matching-fly-y)); }
+      }
+    `}</style>
     {config.kind === 'TextMatch' ? config.targets.map((target, index) => {
       const container = byId.get(target.containerId)!
       return <div key={target.id} style={{ position: 'absolute', pointerEvents: 'auto',
@@ -222,10 +244,42 @@ export function MatchingActivity({ definition, elements, resourceMap, active, wi
         x={point.x + Math.max(0, (material?.width || 0) - 50)} y={point.y + (material?.height || 0) - 22}
         delay={config.kind === 'GapFilling' ? index * 300 : 0} />
     })}
+    {session.checked?.complete && (() => {
+      const size = 284 * unit
+      // TextMatch 官方从 x=300 处垂直居中弹出；GapFilling 在页面居中弹出。
+      const left = config.kind === 'TextMatch' ? 300 * unit : (width - size) / 2
+      const top = height / 2 - size / 2
+      // 官方 TrueTip 在 1.1s 后飞向 EndPoint：TextMatch 左上 (100,145)，GapFilling 右上 (width-100,145)。
+      const endX = config.kind === 'TextMatch' ? 100 * unit : width - 100 * unit
+      const endY = 145 * unit
+      return <div data-matching-truetip style={{ position: 'absolute', zIndex: 9, pointerEvents: 'none',
+        left, top }}>
+        <div style={{ width: size, height: size,
+          '--matching-fly-x': `${endX - (left + size / 2)}px`,
+          '--matching-fly-y': `${endY - (top + size / 2)}px`,
+          animation: 'matching-true-fly 2.3s linear both' } as CSSProperties}>
+          <div style={{ position: 'relative', width: size, height: size, transformOrigin: '50% 50%',
+            animation: 'matching-true-pop 2.3s cubic-bezier(0.3, 0.7, 0.4, 1) both' }}>
+            <img src={generalAsset('alltruebackground.png')} alt='' draggable={false}
+              style={{ width: size, height: size, display: 'block' }} />
+            <img src={generalAsset('alltruetips.png')} alt='' draggable={false}
+              style={{ position: 'absolute', top: 0, right: 27 * unit, width: 196 * unit, height: 150 * unit,
+                animation: 'matching-true-fade 0.18s 0.18s both' }} />
+            <div style={{ position: 'absolute', left: 0, right: 0, bottom: 70 * unit, textAlign: 'center',
+              fontSize: 42 * unit, fontWeight: 700, color: '#ffffff',
+              animation: 'matching-true-fade 0.18s 0.15s both' }}>全部正确</div>
+          </div>
+        </div>
+      </div>
+    })()}
     <div style={styles.controls} onClick={event => event.stopPropagation()}>
-      <span role='status'>{!active ? '活动已暂停' : session.checked?.complete ? '活动完成！'
+      <span role='status' style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden',
+        clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>{!active ? '活动已暂停'
+        : session.checked?.complete ? '活动完成！'
         : session.checked ? `正确 ${session.checked.correctTargetIds.length} / ${config.targets.length}` : '拖动素材到空位'}</span>
-      <Button type='primary' disabled={!active} onClick={() => {
+      {/* 官方 `CheckAnswerControl` 为整页透明浮层，按钮在顶部居中；播放器额外支持未全填时提前检查。 */}
+      <button type='button' data-matching-check disabled={!active} onClick={event => {
+        event.stopPropagation()
         cancel()
         if (config.kind === 'TextMatch') playActivityAudio(definition, 'CheckAnswer')
         session.checked = checkMatchingAnswers(config, session.placements, plainText)
@@ -239,11 +293,24 @@ export function MatchingActivity({ definition, elements, resourceMap, active, wi
         if (config.kind === 'TextMatch') for (const id of checked.wrongTargetIds) delete session.positions[session.placements[id]]
         session.placements = clearWrongMatchingPlacements(config, session.placements, checked)
         session.selectedId = null; update()
-      }}>检查答案</Button>
-      <Button disabled={!active} onClick={() => {
+      }} style={{ position: 'absolute', left: '50%', top: 0, transform: 'translateX(-50%)',
+        width: 194 * unit, height: 74 * unit, border: 0, padding: 0,
+        cursor: active ? 'pointer' : 'default', pointerEvents: 'auto', color: '#ffffff',
+        fontSize: 24 * unit, lineHeight: 1,
+        background: `url(${generalAsset('checkanswerbackground.png')}) center / 100% 100% no-repeat` }}>检查答案</button>
+      {/* 官方 `ActivityResetControl`：79×82 mini reset 贴右边缘垂直居中，右边距 60 设计像素。 */}
+      <button type='button' disabled={!active} aria-label='重新开始' title='重新开始' onClick={event => {
+        event.stopPropagation()
         cancel(); playActivityAudio(definition, 'Reset')
         session.placements = {}; session.positions = {}; session.selectedId = null; session.checked = null; update()
-      }}>重新开始</Button>
+      }} style={{ position: 'absolute', right: 60 * unit, top: '50%', transform: 'translateY(-50%)',
+        border: 0, padding: 0, background: 'transparent', lineHeight: 0,
+        cursor: active ? 'pointer' : 'default', pointerEvents: 'auto' }}>
+        <img src={generalAsset('minireset.png')} alt='' draggable={false}
+          style={{ width: 79 * unit, height: 82 * unit, display: 'block' }} />
+        <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden',
+          clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>重新开始</span>
+      </button>
     </div>
   </div>
 }

@@ -8,6 +8,5 @@ export const matchingStyles: Record<string, CSSProperties> = {
   stem: { position: 'absolute', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center' },
   result: { position: 'absolute', zIndex: 7, pointerEvents: 'none', color: '#ffffff', borderRadius: 4,
     padding: '2px 6px', fontSize: 16, lineHeight: '20px', transformOrigin: 'center', boxShadow: '0 1px 4px #00000040' },
-  controls: { position: 'absolute', right: 12, bottom: 12, display: 'flex', alignItems: 'center', gap: 12,
-    pointerEvents: 'auto', zIndex: 8, color: '#1f2937', background: '#ffffffdf', padding: '6px 10px', borderRadius: 6 }
+  controls: { position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 8 }
 }

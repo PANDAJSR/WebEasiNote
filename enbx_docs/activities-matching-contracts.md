@@ -51,7 +51,7 @@ REA 原始 Evidence：程序集 `ev_55dec193baf3f810e29cdc666a0b4afcead969a3c578
 - `checkMatchingAnswers(config, placements, plainText?)`：返回正确、错误、空目标及 complete。plainText 是真实元素 ID 到已确认无公式/内嵌对象的文本映射；省略时保守地按 ID 检查。
 - `clearWrongMatchingPlacements(config, placements, checked)`：仅 TextMatch 退回错误素材；GapFilling 保留。
 
-当前 `ActivityDefinition.matching` 已接入解析器并验证 linkedElements。`MatchingActivity` 直接在画布上渲染保存素材和题干，替换原素材显示以免重复。配对热点按官方尺寸与模板偏移生成，填空按题干片段在保存题干区域排版；使用空位 DOM 矩形命中，按幻灯片缩放换算拖动位移与吸附坐标。支持已放置素材重新抓取、点击选择、取消拖动、显式检查/重置，WeakMap 会话跨挂载保存 placements 及空位外自由坐标；播放选择恢复保存外观并暂停交互。图片或旧 Contents 复用活动元素渲染器。运行时尚未包含 ActivityChar 富文本测量、官方提示贴图、声音及完整开场/完成动画状态机。TextMatch 完成要求所有目标均正确填入；这是查看器的明确完成条件，未复刻官方 CheckAnswer 对空目标的宽松分支。
+当前 `ActivityDefinition.matching` 已接入解析器并验证 linkedElements。`MatchingActivity` 直接在画布上渲染保存素材和题干，替换原素材显示以免重复。配对热点按官方尺寸与模板偏移生成，填空按题干片段在保存题干区域排版；使用空位 DOM 矩形命中，按幻灯片缩放换算拖动位移与吸附坐标。支持已放置素材重新抓取、点击选择、取消拖动、显式检查/重置，WeakMap 会话跨挂载保存 placements 及空位外自由坐标；播放选择恢复保存外观并暂停交互。图片或旧 Contents 复用活动元素渲染器。检查按钮与全部正确庆祝使用官方位图：`CheckAnswerControl` 的 194×74 绿色胶囊顶部居中，`TrueTip` 的 284×284 绿圆、196×150 对勾与「全部正确」42px，按 `TrueTipAnimation` 的 1.5→0.9→1.1→1.0 弹入、1.1s 后飞向 EndPoint 并缩到 0.5；右侧为 `ActivityResetControl` 的 79×82 mini reset。运行时尚未包含 ActivityChar 富文本测量、完整开场/完成动画状态机，并额外保留随时可点的检查按钮、每空位 ✓/✗ 标记与状态文字（官方仅全填后出现检查按钮）。TextMatch 完成要求所有目标均正确填入；这是查看器的明确完成条件，未复刻官方 CheckAnswer 对空目标的宽松分支。
 
 新增测试 `tests/activity-matching.test.ts` 验证真实字段/角色、干扰项、目标替换、延后检查、纯文本等价、并列答案交换/计数、无效配置及旧 JSON 字段结构。
 
