@@ -16,7 +16,9 @@ const JUDGE_TEXT = '#8E5333'
 const FONT = '"Microsoft YaHei", "Microsoft YaHei UI", sans-serif'
 const PANEL_WIDTH = 540
 
-const ATTACK_TYPES = ['Hammer', 'Lighting', 'Frozen'] as const
+// 官方 `JudgeAnimationController.SelectAttackType` 按 `ActivityAttackType` 枚举顺序循环：
+// Freeze → Thunder → Press（冻住 → 雷击 → 锤击）。
+const ATTACK_TYPES = ['Frozen', 'Lighting', 'Hammer'] as const
 type AttackType = typeof ATTACK_TYPES[number]
 
 const overlayStyle: CSSProperties = {
@@ -97,6 +99,7 @@ function JudgeRunner({ definition, resourceMap, session, side, index }: {
   const magic = (definition.questions?.length || 0) > 1 && index === (definition.questions?.length || 0) - 1
   const result = player?.result
   const feedbackElapsed = session.phase === 'feedback' ? Math.max(0, 2000 - session.remaining) : 0
+  const delayElapsed = session.phase === 'delay' ? Math.max(0, 2000 - session.remaining) : 0
   const finishedWinner = session.state === 'finished' && player
     ? player.score >= (session.players[1 - side]?.score ?? 0)
     : false
@@ -139,7 +142,8 @@ function JudgeRunner({ definition, resourceMap, session, side, index }: {
     {statusIcon && <img src={statusIcon} alt='' draggable={false}
       style={{ position: 'absolute', left: statusLeft, top: 352, width: resultIcon ? 118 : 166,
         height: resultIcon ? 106 : 90, objectFit: 'contain', pointerEvents: 'none' }} />}
-    {magic && choosing && <img src={judgeAsset(`animation/magic/buttonspecialeffect${Math.floor(feedbackElapsed / 20) % 11}.png`)}
+    {magic && session.phase === 'delay' && delayElapsed >= 300 && delayElapsed < 640 &&
+      <img src={judgeAsset(`animation/magic/buttonspecialeffect${Math.min(10, Math.floor((delayElapsed - 300) / 30))}.png`)}
       alt='' draggable={false}
       style={{ position: 'absolute', left: centerX - 184, top: 420 + offset, width: 369, height: 358,
         objectFit: 'contain', pointerEvents: 'none', opacity: 0.9 }} />}
@@ -159,7 +163,11 @@ function JudgePanel({ definition, resourceMap, session, side, question, index, h
   const bottom = imageUrl(resourceMap, boards[2]) || judgeAsset('answerpanel/answerpanelbackgroundbottom.jpg')
   const answering = session.state === 'running' && session.phase === 'answer'
   const remaining = session.remaining
-  const seconds = session.phase === 'feedback' ? 0 : Math.ceil(Math.max(0, remaining) / 1000)
+  const intervalSeconds = Math.ceil((definition.judge?.interval || 7000) / 1000)
+  // 题号提示/Ready-Go 阶段计时尚未启动，显示完整题时；反馈阶段归零。
+  const seconds = session.phase === 'feedback' ? 0
+    : session.phase === 'delay' || session.phase === 'countdown' ? intervalSeconds
+    : Math.ceil(Math.max(0, remaining) / 1000)
   const warning = session.phase === 'answer' && remaining <= 3000 && remaining > 0
   const selected = player?.selected
   const result = session.phase === 'feedback' ? player?.result : null
@@ -225,15 +233,17 @@ function JudgeProgress({ definition, session, onPause }: {
   definition: ActivityDefinition; session: Session; onPause: () => void
 }) {
   const total = definition.questions?.length || 0
-  const interval = Math.max(1, definition.judge?.interval || 7000)
-  const tipElapsed = interval - session.remaining
   const magic = total > 1 && session.index === total - 1
-  const showTip = session.state === 'running' && session.phase === 'answer' && tipElapsed < 2000
+  // 官方 `StoryboardIndexTip` 总计 2 秒：0.5s 弹入、保持到 1.5s，再用 0.5s 缩小并上移 700。
+  const showTip = session.state === 'running' && session.phase === 'delay'
   if (showTip) {
-    const progress = Math.max(0, Math.min(1, tipElapsed / 2000))
+    const progress = Math.max(0, Math.min(1, (2000 - session.remaining) / 2000))
     const scale = progress < 0.25 ? progress / 0.25 : progress > 0.75 ? Math.max(0, (1 - progress) / 0.25) : 1
-    return <div style={{ position: 'absolute', left: (1920 - 456) / 2, top: 120, width: 456, height: 166,
-      transform: `scale(${scale})`, transformOrigin: '50% 50%', pointerEvents: 'none' }}>
+    const fly = progress <= 0.75 ? 0 : -700 * ((progress - 0.75) / 0.25) ** 2
+    const opacity = progress < 0.25 ? progress / 0.25 : progress > 0.75 ? Math.max(0, (1 - progress) / 0.25) : 1
+    return <div key={`tip-${session.index}`} style={{ position: 'absolute', left: (1920 - 456) / 2, top: 120,
+      width: 456, height: 166, transform: `translateY(${fly}px) scale(${scale})`, transformOrigin: '50% 50%',
+      opacity, pointerEvents: 'none' }}>
       {magic
         ? <img src={judgeAsset('progresscontrol/magictip.png')} alt='' draggable={false}
           style={{ width: 456, height: 166 }} />
@@ -550,7 +560,7 @@ export function JudgeActivity({ definition, active, width, height, resourceMap }
       const current = judgeSession(definition)
       const beforeRemaining = current.remaining
       advanceJudge(definition, elapsed)
-      if (prev.phase === 'countdown' && current.phase === 'answer') {
+      if (prev.phase === 'countdown' && current.phase === 'delay') {
         playActivityAudio(definition, 'ComeOnFight')
       }
       if (prev.phase === 'answer' && current.phase === 'answer') {
@@ -566,7 +576,7 @@ export function JudgeActivity({ definition, active, width, height, resourceMap }
         const magic = questionsTotal > 1 && prev.index === questionsTotal - 1
         playBattleAudio(definition, current, prev.index, magic)
       }
-      if (prev.phase === 'feedback' && current.phase === 'answer' && current.state === 'running') {
+      if (prev.phase === 'feedback' && current.phase === 'delay' && current.state === 'running') {
         const nextMagic = questionsTotal > 1 && current.index === questionsTotal - 1
         if (nextMagic) playActivityAudio(definition, 'MagicQuestionShow')
       }

@@ -11,7 +11,7 @@ export interface JudgePlayer {
 }
 export interface JudgeSession {
   state: 'ready' | 'running' | 'paused' | 'finished'
-  phase: 'countdown' | 'answer' | 'feedback'
+  phase: 'countdown' | 'delay' | 'answer' | 'feedback'
   index: number
   remaining: number
   players: JudgePlayer[]
@@ -54,12 +54,20 @@ export function advanceJudge(definition: ActivityDefinition, milliseconds: numbe
   const session = judgeSession(definition)
   if (session.state !== 'running' || !Number.isFinite(milliseconds) || milliseconds <= 0) return
   const questions = definition.questions!
+  const interval = definition.judge?.interval || 7000
   while (milliseconds > 0 && session.state === 'running') {
     const consumed = Math.min(milliseconds, session.remaining)
     session.remaining -= consumed
     milliseconds -= consumed
     if (session.remaining > 0) break
-    if (session.phase === 'answer') {
+    if (session.phase === 'countdown') {
+      // 官方 Ready-Go 后先播放题号提示 2 秒，再启动本题计时。
+      session.phase = 'delay'
+      session.remaining = 2000
+    } else if (session.phase === 'delay') {
+      session.phase = 'answer'
+      session.remaining = interval
+    } else if (session.phase === 'answer') {
       const points = session.index === questions.length - 1 && questions.length > 1 ? 2 : 1
       for (const player of session.players) {
         const answer = questions[player.order[session.index]].options.find(option => option.id === 'true')!.correct
@@ -70,10 +78,11 @@ export function advanceJudge(definition: ActivityDefinition, milliseconds: numbe
       session.phase = 'feedback'
       session.remaining = 2000
     } else {
-      if (session.phase === 'feedback') session.index++
+      // 反馈结束后进入下一题的题号提示，再启动计时。
+      session.index++
       if (session.index >= questions.length) { session.state = 'finished'; break }
-      session.phase = 'answer'
-      session.remaining = definition.judge?.interval || 7000
+      session.phase = 'delay'
+      session.remaining = 2000
       for (const player of session.players) { player.selected = null; player.result = null }
     }
   }

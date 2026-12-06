@@ -30,6 +30,8 @@ test('判断会话独立题序、可修改选择、统一超时结算、最后�
   assert.deepEqual(session.players.map(player => player.order), [[0, 1], [1, 0]])
   assert.equal(selectJudge(definition, 0, false), false)
   advanceJudge(definition, 3000)
+  // 官方 Ready-Go 后先播放题号提示 2 秒，再启动本题计时。
+  advanceJudge(definition, 2000)
   selectJudge(definition, 0, true)
   selectJudge(definition, 0, false)
   selectJudge(definition, 1, true)
@@ -45,6 +47,8 @@ test('判断会话独立题序、可修改选择、统一超时结算、最后�
   advanceJudge(definition, 2000)
   assert.equal(session.index, 1)
   assert.equal(session.players[0].selected, null)
+  assert.equal(session.phase, 'delay')
+  advanceJudge(definition, 2000)
   selectJudge(definition, 0, true)
   advanceJudge(definition, 1000)
   assert.deepEqual(session.players.map(player => player.score), [3, 1])
@@ -65,6 +69,7 @@ test('单题正确只得一分，错误和未答分别记录，大步推进也�
   const definition = parseSlideXML(judgeXml().replace('<JudgeItem><Text>正确的说法</Text><Answer>True</Answer></JudgeItem>', '')).activities![0]
   startJudge(definition)
   advanceJudge(definition, 3000)
+  advanceJudge(definition, 2000)
   selectJudge(definition, 0, false)
   selectJudge(definition, 1, true)
   advanceJudge(definition, 3000)

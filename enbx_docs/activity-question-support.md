@@ -24,7 +24,7 @@
 
 - 开始页：半透明黑色遮罩 + 788×488 卡片（顶部 296）；主题 64px Bold `#8C5233`，题数提示 30px，每题时间 36px；Play 按钮 276×286（顶部 818，底部会被 1080 画布裁掉约 24px）。
 - 点击开始后播放 Ready-Go：宽 1920、高 196 的上下 Heidi 横幅，0.3s 展开；0.6s 显示 Ready（470×114），1.2s 显示 Go（236×141），2.1s 显示题号文字，3.0s 淡出，3.3–3.6s 收起，总时长约 3.6s；同时播放 `ReadyGo`，1.8s 后循环 `BackgroundMusic`。
-- 每题计时为 `Interval` 毫秒（缺失时 15000）。计时器显示 `Ceiling(剩余秒数)s`，48px Bold `#8C5233`；剩余 ≤3 秒变 `#FB6621` 并脉动，`QuestionCountingDown` 每秒响一次，到零播放 `QuestionCountDownEnd`。
+- 每题计时为 `Interval` 毫秒（缺失时 15000）。计时器显示 `Ceiling(剩余秒数)s`，48px Bold `#8C5233`；剩余 ≤3 秒变 `#FB6621` 并脉动，`QuestionCountingDown` 每秒响一次，到零播放 `QuestionCountDownEnd`。判断题在 Ready-Go 后与每题反馈后先运动画 2 秒题号提示，再启动该 `Interval` 计时。
 - 单选点击即提交；多选点击只切换选中状态，需按提交键。判分要求选中集合与正确集合完全一致。
 - 任一方答对立即结束本题：该玩家 +100、连击 +1，另一方记为未答并禁止继续作答。双方都提交且都答错才结束本题；计时结束则双方记未答。每题最高 100，`MaxScore = 题目数 × 100`。
 - 反馈横幅按“结果 → 正确答案/加分数 → 下一题提示”分段播放；`FinishCheer`/`ActivityFinish` 在活动结束时播放。Choice 事件到音频文件的映射见下文“活动音频”。
@@ -119,8 +119,10 @@ B06「课堂活动基准」第 3 页（`Slide_2`，活动 `54CB4A17088244E29DDC6
   `LoserComeBack`、`LightingAttack/Hit`、`FrozenAttack/Hit`、`HammerAttack/Hit`、`Amazing`、
   `MagicQuestionShow`、`Fireworks`、`ActivityFinish`。所有音效仍受 `IsPlayAudio` 开关控制。
 
-网页保留了现有状态机时间线（Ready-Go 3000ms、答题 `Interval`、反馈 2000ms），题号提示作为
-覆盖层展示，尚未按官方把计时器延后 2 秒启动；冲线、攻击与受击的逐帧位移仍是近似。
+网页状态机时间线为 Ready-Go 3000ms、题号/魔法提示 2000ms、答题 `Interval`、反馈 2000ms；
+官方 Ready-Go 后与每题反馈后都先播放 2 秒 `StoryboardIndexTip`（0→1→0 缩放并上移 700），
+计时器在提示结束后才启动，攻击按 `ActivityAttackType` 枚举顺序循环 `Freeze → Thunder → Press`。
+冲线、攻击与受击的逐帧位移仍是近似。
 自动测试覆盖 XML 嵌入题目、False/缺失答案、计时校验、双人题序、可改选、超时、末题双倍、单题得分、
 暂停、画布挂载、选择模式、离页恢复、结果和重置。选择题另有状态机与 UI 测试，覆盖 Ready-Go、
 单选即提交、多选提交、双方答错、超时、最后一题结束、暂停/恢复、结束页、查看答案与重置。

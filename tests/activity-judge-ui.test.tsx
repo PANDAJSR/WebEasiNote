@@ -41,7 +41,7 @@ test('判断画布双人答题、嵌入内容、失焦/选择/离页暂停与重
   assert.ok(!host.textContent?.includes('原始活动角色'))
   assert.ok(!host.textContent?.includes('提交答案'))
   await click('开始')
-  await act(async () => { advanceJudge(definition, 3000); await render() })
+  await act(async () => { advanceJudge(definition, 5000); await render() })
   await click('错误', host.querySelector('[data-judge-player="0"]')!)
   await click('正确', host.querySelector('[data-judge-player="1"]')!)
   assert.equal(host.querySelectorAll('[aria-pressed="true"]').length, 2)
