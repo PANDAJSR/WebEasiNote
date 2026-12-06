@@ -323,7 +323,7 @@ export function SlideRenderer({
                   />
                 </div>
                 {!isEditMode && !interacting && onElementHyperlink && element.hyperlink
-                  && hyperlinkHotspotTypes.has(element.type)
+                  && (hyperlinkHotspotTypes.has(element.type) || element.type === 'view')
                   && elementDisplayStyles[element.id]?.visibility !== 'hidden'
                   && elementDisplayStyles[element.id]?.display !== 'none'
                   && Number(elementDisplayStyles[element.id]?.opacity ?? 1) > 0

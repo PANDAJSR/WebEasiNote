@@ -70,6 +70,7 @@ test('复杂元素解析保留曲线、相机、图表系列、课件资源及�
   const onlineDocument = result.elements[8]
   assert.ok(aiTool.type === 'resourceCard' && onlineDocument.type === 'resourceCard')
   assert.equal(aiTool.kind, 'AITool')
+  assert.equal(aiTool.title, 'AI 练习')
   assert.equal(aiTool.displayUrl, 'https://bloom.example/quiz')
   assert.equal(aiTool.buttonContent, '开始答题')
   assert.equal(aiTool.layoutWidth, 1280)

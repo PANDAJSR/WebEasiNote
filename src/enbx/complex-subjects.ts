@@ -60,8 +60,10 @@ export function parseResourceCard(node: Element): ResourceCardElement {
   const box = bounds(node)
   const layout = text(node, 'LayoutSize').split(',').map(Number)
   const inline = kind === 'OnlineDocument' || kind === 'AITool'
+  const i18nKey = text(node, 'I18nKey')
   return { ...box, type: 'resourceCard', kind,
-    title: text(node, 'Title') || text(node, 'ElementName') || (kind === 'AITool' ? 'AI 工具' : ''),
+    title: text(node, 'Title') || text(node, 'ElementName')
+      || (kind === 'AITool' ? /aiexercise/i.test(i18nKey) ? 'AI 练习' : 'AI 工具' : ''),
     subtitle: text(node, 'Text') || text(node, 'Extension'),
     thumbnail: text(node, 'Thumbnail') || text(node, 'ThumbUri') || text(node, 'Thumb') || text(node, 'ImageUri'),
     icon: text(node, 'IconUri'), buttonImage: text(node, 'ButtonImageUri'), displayUrl: text(node, 'DisplayUrl'),
