@@ -97,7 +97,8 @@ export function SlideViewer({
     stepBackwardElementAnimation,
     clearStepDirection
   } = useElementAnimations({ slide })
-  const { transitionState, layerSnapshots, lineRevealProgress, setLayerRef } = useSlideTransitions({
+  const { transitionState, layerSnapshots, lineRevealProgress, randomizedLinesProgress,
+    setLayerRef } = useSlideTransitions({
     slides,
     currentIndex,
     slideChangeSource,
@@ -291,6 +292,7 @@ export function SlideViewer({
                   transitionState={transitionState}
                   snapshot={layerSnapshots[index]}
                   lineRevealProgress={lineRevealProgress}
+                  randomizedLinesProgress={randomizedLinesProgress}
                   setLayerRef={setLayerRef}
                   isEditMode={isEditMode}
                   playbackSelection={playbackSelection}

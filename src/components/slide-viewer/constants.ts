@@ -28,6 +28,8 @@ export const SLIDE_TO_BOTTOM_TRANSITION_KEY = 'SlideToBottom'
 export const CIRCLE_IN_TRANSITION_KEY = 'CircleIn'
 /** 官方 `EasiNoteTransitionFactory` 把 CircleReveal 的两种方向映射为 CircleOut/CircleIn。 */
 export const CIRCLE_OUT_TRANSITION_KEY = 'CircleOut'
+export const RANDOMIZED_LINES_HORIZONTAL_TRANSITION_KEY = 'RandomizedLinesHorizontal'
+export const RANDOMIZED_LINES_VERTICAL_TRANSITION_KEY = 'RandomizedLinesVertical'
 export const LINE_REVEAL_TRANSITION_KEY = 'LineReveal'
 export const DEFAULT_FADE_DURATION_MS = 300
 export const MAX_FADE_DURATION_MS = 8000
@@ -186,6 +188,17 @@ export function isCircleOutTransition(transitionKey: string): boolean {
 
 export function isCircleRevealTransition(transitionKey: string): boolean {
   return isCircleInTransition(transitionKey) || isCircleOutTransition(transitionKey)
+}
+
+export function randomizedLinesDirection(transitionKey: string): 'Horizontal' | 'Vertical' | null {
+  const key = normalizeTransitionKey(transitionKey)
+  if (key === RANDOMIZED_LINES_HORIZONTAL_TRANSITION_KEY) return 'Horizontal'
+  if (key === RANDOMIZED_LINES_VERTICAL_TRANSITION_KEY) return 'Vertical'
+  return null
+}
+
+export function isRandomizedLinesTransition(transitionKey: string): boolean {
+  return randomizedLinesDirection(transitionKey) !== null
 }
 
 export function isLineRevealTransition(transitionKey: string): boolean {

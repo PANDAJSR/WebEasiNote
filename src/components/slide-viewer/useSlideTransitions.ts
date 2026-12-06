@@ -9,6 +9,7 @@ import {
   isCircleRevealTransition,
   isDirectionalSlideTransition,
   isLineRevealTransition,
+  isRandomizedLinesTransition,
   LINE_REVEAL_TRANSITION_KEY,
   MAX_FADE_DURATION_MS,
   normalizeTransitionKey,
@@ -33,9 +34,11 @@ export function useSlideTransitions({
   const [transitionState, setTransitionState] = useState<TransitionState | null>(null)
   const [layerSnapshots, setLayerSnapshots] = useState<Record<number, LayerSnapshot>>({})
   const [lineRevealProgress, setLineRevealProgress] = useState(0)
+  const [randomizedLinesProgress, setRandomizedLinesProgress] = useState(0)
   const leaveAnimationTimerRef = useRef<number | null>(null)
   const transitionRafRef = useRef<number | null>(null)
   const lineRevealRafRef = useRef<number | null>(null)
+  const randomizedLinesRafRef = useRef<number | null>(null)
   const transitionIdRef = useRef(0)
   const layerRefs = useRef<Record<number, HTMLDivElement | null>>({})
 
@@ -74,6 +77,7 @@ export function useSlideTransitions({
       setTransitionState(null)
       setLayerSnapshots({})
       setLineRevealProgress(0)
+      setRandomizedLinesProgress(0)
       return
     }
 
@@ -92,6 +96,7 @@ export function useSlideTransitions({
       || isDirectionalSlideTransition(resolvedTransitionKey)
       || isCircleRevealTransition(resolvedTransitionKey)
       || isLineRevealTransition(resolvedTransitionKey)
+      || isRandomizedLinesTransition(resolvedTransitionKey)
     const rawDuration = activeTransitionFromSlide?.transition?.durationMs ?? DEFAULT_FADE_DURATION_MS
     const transitionDurationMs = Math.max(0, Math.min(rawDuration, MAX_FADE_DURATION_MS))
     const shouldUseReverseBackTransition =
@@ -140,7 +145,12 @@ export function useSlideTransitions({
       window.cancelAnimationFrame(lineRevealRafRef.current)
       lineRevealRafRef.current = null
     }
+    if (randomizedLinesRafRef.current !== null) {
+      window.cancelAnimationFrame(randomizedLinesRafRef.current)
+      randomizedLinesRafRef.current = null
+    }
     setLineRevealProgress(0)
+    setRandomizedLinesProgress(0)
 
     if (shouldAnimateTransition && previousIndex >= 0 && previousIndex !== currentIndex) {
       const nextSnapshots: Record<number, LayerSnapshot> = {}
@@ -288,6 +298,42 @@ export function useSlideTransitions({
   }, [transitionState])
 
   useEffect(() => {
+    if (!transitionState || !isRandomizedLinesTransition(transitionState.key)) {
+      setRandomizedLinesProgress(0)
+      if (randomizedLinesRafRef.current !== null) {
+        window.cancelAnimationFrame(randomizedLinesRafRef.current)
+        randomizedLinesRafRef.current = null
+      }
+      return
+    }
+
+    if (transitionState.phase !== 'running') {
+      setRandomizedLinesProgress(0)
+      return
+    }
+
+    const startTime = performance.now()
+    const duration = Math.max(1, transitionState.durationMs)
+    const animate = (now: number) => {
+      const progress = Math.min(1, (now - startTime) / duration)
+      setRandomizedLinesProgress(progress)
+      if (progress < 1) {
+        randomizedLinesRafRef.current = window.requestAnimationFrame(animate)
+      } else {
+        randomizedLinesRafRef.current = null
+      }
+    }
+    randomizedLinesRafRef.current = window.requestAnimationFrame(animate)
+
+    return () => {
+      if (randomizedLinesRafRef.current !== null) {
+        window.cancelAnimationFrame(randomizedLinesRafRef.current)
+        randomizedLinesRafRef.current = null
+      }
+    }
+  }, [transitionState])
+
+  useEffect(() => {
     return () => {
       if (leaveAnimationTimerRef.current !== null) {
         window.clearTimeout(leaveAnimationTimerRef.current)
@@ -298,6 +344,9 @@ export function useSlideTransitions({
       if (lineRevealRafRef.current !== null) {
         window.cancelAnimationFrame(lineRevealRafRef.current)
       }
+      if (randomizedLinesRafRef.current !== null) {
+        window.cancelAnimationFrame(randomizedLinesRafRef.current)
+      }
     }
   }, [])
 
@@ -305,6 +354,7 @@ export function useSlideTransitions({
     transitionState,
     layerSnapshots,
     lineRevealProgress,
+    randomizedLinesProgress,
     setLayerRef
   }
 }

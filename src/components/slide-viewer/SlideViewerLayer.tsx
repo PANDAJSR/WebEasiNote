@@ -1,6 +1,7 @@
 import React, { useMemo, useRef } from 'react'
 import { styles } from '../../styles'
 import { SlideRenderer } from '../SlideRenderer'
+import { buildRandomizedLinesMask } from './randomized-lines-animation'
 import type { PlaybackSelection } from '../../viewer/usePlaybackSelection'
 import type { SlideData, TextLine } from '../../enbx/parser'
 import type { TextStyleCommand, TextStyleState } from '../text-style-commands'
@@ -13,6 +14,7 @@ import {
   DEFAULT_TRANSFORM,
   FADE_TRANSITION_KEY,
   LINE_REVEAL_TRANSITION_KEY,
+  randomizedLinesDirection,
   resolveEnteringStartTransform,
   resolveLeavingTargetTransform,
   type LayerSnapshot,
@@ -28,6 +30,7 @@ interface SlideViewerLayerProps {
   transitionState: TransitionState | null
   snapshot?: LayerSnapshot
   lineRevealProgress: number
+  randomizedLinesProgress: number
   setLayerRef: (index: number, node: HTMLDivElement | null) => void
   isEditMode: boolean
   playbackSelection?: PlaybackSelection
@@ -59,6 +62,7 @@ export function SlideViewerLayer({
   transitionState,
   snapshot,
   lineRevealProgress,
+  randomizedLinesProgress,
   setLayerRef,
   isEditMode,
   playbackSelection,
@@ -87,12 +91,14 @@ export function SlideViewerLayer({
   const transitionKey = transitionState?.key || 'None'
   const isReverseBackTransition = Boolean(transitionState?.isReverseBackTransition)
   const isCircleOut = transitionKey === CIRCLE_OUT_TRANSITION_KEY
+  const randomizedDirection = randomizedLinesDirection(transitionKey)
+  const isRandomizedLines = randomizedDirection !== null
   const shouldUseMaskTopLayer = transitionKey === CIRCLE_IN_TRANSITION_KEY
-    || isCircleOut || transitionKey === LINE_REVEAL_TRANSITION_KEY
+    || isCircleOut || isRandomizedLines || transitionKey === LINE_REVEAL_TRANSITION_KEY
   const zIndex = shouldUseMaskTopLayer
     ? transitionKey === LINE_REVEAL_TRANSITION_KEY
       ? isLeaving ? 2 : isCurrent ? 1 : 0
-      : isCircleOut
+      : isCircleOut || isRandomizedLines
         ? isEntering ? 2 : isCurrent ? 1 : 0
         : isReverseBackTransition
           ? isEntering ? 2 : isCurrent ? 1 : 0
@@ -150,15 +156,21 @@ export function SlideViewerLayer({
       ? isEntering
         ? isTransitionRunning ? CIRCLE_IN_START_CLIP_PATH : CIRCLE_IN_END_CLIP_PATH
         : undefined
-      : isLineReveal
-        ? isLeaving
-          ? lineRevealClipPath
+      : isRandomizedLines
+        ? undefined
+        : isLineReveal
+          ? isLeaving
+            ? lineRevealClipPath
+            : undefined
           : undefined
-        : undefined
+  // 随机线条转场按 40 条固定乱序线逐条揭示新页；0 条时整层隐藏。
+  const randomizedMask = isRandomizedLines && isEntering
+    ? buildRandomizedLinesMask(randomizedDirection!, Math.round(randomizedLinesProgress * 40))
+    : undefined
   const layerTransition = isAnimating && isTransitionRunning
     ? isCircleIn || isCircleOut
       ? `clip-path ${transitionState?.durationMs || 0}ms ease`
-      : isLineReveal
+      : isRandomizedLines || isLineReveal
         ? 'none'
         : `transform ${transitionState?.durationMs || 0}ms ease, opacity ${transitionState?.durationMs || 0}ms ease`
     : 'none'
@@ -198,6 +210,11 @@ export function SlideViewerLayer({
           transform: layerTransform,
           opacity: layerOpacity,
           clipPath: layerClipPath,
+          ...(randomizedMask ? {
+            maskImage: randomizedMask, WebkitMaskImage: randomizedMask,
+            maskSize: '100% 100%', WebkitMaskSize: '100% 100%',
+            maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat'
+          } : {}),
           transition: layerTransition,
           willChange: isAnimating
             ? isCircleIn
