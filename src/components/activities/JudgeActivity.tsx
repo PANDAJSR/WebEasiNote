@@ -159,7 +159,7 @@ function JudgePanel({ definition, resourceMap, session, side, question, index, h
   const bottom = imageUrl(resourceMap, boards[2]) || judgeAsset('answerpanel/answerpanelbackgroundbottom.jpg')
   const answering = session.state === 'running' && session.phase === 'answer'
   const remaining = session.remaining
-  const seconds = Math.ceil(Math.max(0, remaining) / 1000)
+  const seconds = session.phase === 'feedback' ? 0 : Math.ceil(Math.max(0, remaining) / 1000)
   const warning = session.phase === 'answer' && remaining <= 3000 && remaining > 0
   const selected = player?.selected
   const result = session.phase === 'feedback' ? player?.result : null
