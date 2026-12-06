@@ -433,7 +433,8 @@ function RankRow({ ranks }: {
     </button> : <span style={{ width: 50 }} />}
     <div ref={scroll} onScroll={event => setOffset(event.currentTarget.scrollLeft)}
       style={{ width: 1712, maxWidth: 1712, overflowX: 'auto', overflowY: 'hidden',
-        display: 'flex', alignItems: 'flex-end', scrollbarWidth: 'none' }}>
+        display: 'flex', alignItems: 'flex-end', scrollbarWidth: 'none',
+        justifyContent: contentWidth < 1712 ? 'center' : 'flex-start' }}>
       {ranks.map(entry => <RankCard key={`${entry.createdAt}-${entry.playerName}`}
         entry={entry} newest={entry.createdAt === newest.createdAt} />)}
     </div>
