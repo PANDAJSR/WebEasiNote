@@ -3,6 +3,7 @@ import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
 import type { ActivityDefinition, ActivityElement, SlideData, SlideElement } from '../../types'
 import { classificationContainer, classificationDrop } from './classification'
 import { playClassificationFeedback } from './classification-feedback'
+import { playActivityAudio } from './activity-audio'
 import { pointerToSlide } from '../pointer-coordinates'
 import { shuffledMaterialPositions } from './shuffle'
 
@@ -110,6 +111,8 @@ export function useActivityPlayback(slide: SlideData, scale: number, active: boo
         positionsFor(current.definition).set(current.material.id, next)
       } else {
         clear()
+        // 官方 Accept/Except 在松手时播放 DragIn/DragLeave；AllTrue 等最后一个接受动画结束。
+        playActivityAudio(current.definition, result === 'correct' ? 'DragIn' : 'DragLeave')
         setPreview({ id: current.material.id, ...next })
         setSettlingId(current.material.id)
         const containerNode = container && Array.from(current.target.parentElement?.children || [])
@@ -117,7 +120,13 @@ export function useActivityPlayback(slide: SlideData, scale: number, active: boo
         finishFeedback.current = playClassificationFeedback(current.target, containerNode || null, result === 'correct',
           { x: current.material.x - next.x, y: current.material.y - next.y }, () => {
             finishFeedback.current = null
-            if (result === 'correct') acceptedFor(current.definition).add(current.material.id)
+            if (result === 'correct') {
+              const accepted = acceptedFor(current.definition)
+              const total = current.definition.categories.reduce((sum, category) => sum + category.items.length, 0)
+              const before = accepted.size
+              accepted.add(current.material.id)
+              if (before < total && accepted.size === total) playActivityAudio(current.definition, 'AllTrue')
+            }
             setPreview(null)
             setSettlingId(null)
             refresh(value => value + 1)
@@ -157,11 +166,11 @@ export function useActivityPlayback(slide: SlideData, scale: number, active: boo
     reset: (definition: ActivityDefinition) => {
       clear()
       finishFeedback.current?.()
+      playActivityAudio(definition, 'Reset')
       acceptedFor(definition).clear()
       positionsFor(definition).clear()
-      if (definition.key === 'SuperClassify') {
-        shuffledMaterialPositions(definition, slide.elements).forEach((point, id) => positionsFor(definition).set(id, point))
-      }
+      // 官方 DoResetAction 对 Classify/SuperClassify 都会执行 RandomizeElementBounds。
+      shuffledMaterialPositions(definition, slide.elements).forEach((point, id) => positionsFor(definition).set(id, point))
       setFeedback('')
       refresh(value => value + 1)
     }

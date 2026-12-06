@@ -1,6 +1,6 @@
 # 选择题和判断题保存格式与支持边界
 
-本次静态检查对象是 EasiNote 5.2.4.10148 的 `Main/EasiNote.Activity.dll`，SHA-256 为 `236058a07a567c197b3736b7659ab8f269d940b703a2b0dbc15243a0e431ec68`，MVID 为 `6e78932a-5af0-4ab4-a10c-c17e6aa7c52c`。REA 元数据证据：`ev_55dec193baf3f810e29cdc666a0b4afcead969a3c578303cd40fd40b420ce59e`，摘要视图 `ev_727b3165e691a4eae1f4618bf10f8e7fe5c8ff73d07e57d3b7466a56e159cf31`。以下字段来自针对具体类型的 ilspycmd 静态反编译；未执行官方程序，元数据证据本身不代表行为验证。
+静态检查对象包括 EasiNote 5.2.4.10148 的 `Main/EasiNote.Activity.dll`（SHA-256 `236058a07a567c197b3736b7659ab8f269d940b703a2b0dbc15243a0e431ec68`，MVID `6e78932a-5af0-4ab4-a10c-c17e6aa7c52c`）与 EasiNote 5.2.4.11451 的同一程序集（SHA-256 `c3a70db5bd9b57ca416003f8a0c0ace6b29e7294c1c2ec701542dae1fe90cc88`，MVID `26379ce8-ea02-4be7-8424-b85d7a43a56c`）。REA 元数据证据：`ev_55dec193baf3f810e29cdc666a0b4afcead969a3c578303cd40fd40b420ce59e`，摘要视图 `ev_727b3165e691a4eae1f4618bf10f8e7fe5c8ff73d07e57d3b7466a56e159cf31`。字段与运行规则来自针对具体类型的 ilspycmd 静态反编译及 11451 的 BAML/Style 资源；未执行官方程序，元数据证据本身不代表行为验证。
 
 | 玩法 | 配置契约 | 列表 | 条目及字段 |
 | --- | --- | --- | --- |
@@ -16,13 +16,55 @@
 
 `GroupCompetitionHelper.CreateActivityGroupCompetitionInfo` 按条目的 Id 查找 slide.Elements 中的 ActivityElement，找不到即抛错；不是任意文本题。分组竞争使用单独的解析器与运行时，详见 [分组竞争](./activity-competition-support.md)，不能通过题目解析器改编为判断题。
 
-`parseQuestionConfig(key, config)` 返回 `{ questions, judge?, diagnostics }`，支持类型化 XML 和 Config 中的旧 JSON。任何题目无效时返回空列表和诊断；拒绝缺失或非布尔答案、空题目、选择题没有正确选项、重复 XML 字段、未知列表条目。Judge XML 的 Contents 采用下述元素解析规则；旧 JSON 非空 Contents 仍关闭交互，不推测 CLR 对象或元素引用。
+`parseQuestionConfig(key, config)` 返回 `{ questions, judge?, choice?, diagnostics }`，支持类型化 XML 和 Config 中的旧 JSON。任何题目无效时返回空列表和诊断；拒绝缺失或非布尔答案、空题目、选择题没有正确选项、重复 XML 字段、未知列表条目。Judge XML 的 Contents 采用下述元素解析规则；旧 JSON 非空 Contents 仍关闭交互，不推测 CLR 对象或元素引用。
 
-题目与选项直接呈现在幻灯片坐标层，随画布缩放，无独立窗口。Choice 保留完整集合匹配、逐题提交与下一题、进度、完成统计和重置。Judge 使用独立双人计时竞赛。WeakMap 按 ActivityDefinition 对象保存会话，不写回保存定义。
+## 选择题双人竞赛运行规则（5.2.4.11451）
 
-Choice 的集合判分依据为 `Choice.Strategy.ChoiceActivityScoreCalcRule.IsCorrect`：未选返回 null；选中数量必须与正确选项数量相同，且每个选中索引必须在正确索引中。网页实现另外拒绝重复或未知局部选项 ID。官方增加分数为每题 100，网页只显示答对题数，不复制双方计分。
+官方 Choice 不是单人逐题作答，而是**两名玩家同屏竞赛**。`ChoiceActivityGameFlowController` 为每题创建一块 `ChoiceQuestionAnswerArea`，双方各自持有 A–D 选项和提交键；会话与分数只存在于播放状态，不写回保存 XML。
+
+- 开始页：半透明黑色遮罩 + 788×488 卡片（顶部 296）；主题 64px Bold `#8C5233`，题数提示 30px，每题时间 36px；Play 按钮 276×286（顶部 818，底部会被 1080 画布裁掉约 24px）。
+- 点击开始后播放 Ready-Go：宽 1920、高 196 的上下 Heidi 横幅，0.3s 展开；0.6s 显示 Ready（470×114），1.2s 显示 Go（236×141），2.1s 显示题号文字，3.0s 淡出，3.3–3.6s 收起，总时长约 3.6s；同时播放 `ReadyGo`，1.8s 后循环 `BackgroundMusic`。
+- 每题计时为 `Interval` 毫秒（缺失时 15000）。计时器显示 `Ceiling(剩余秒数)s`，48px Bold `#8C5233`；剩余 ≤3 秒变 `#FB6621` 并脉动，`QuestionCountingDown` 每秒响一次，到零播放 `QuestionCountDownEnd`。
+- 单选点击即提交；多选点击只切换选中状态，需按提交键。判分要求选中集合与正确集合完全一致。
+- 任一方答对立即结束本题：该玩家 +100、连击 +1，另一方记为未答并禁止继续作答。双方都提交且都答错才结束本题；计时结束则双方记未答。每题最高 100，`MaxScore = 题目数 × 100`。
+- 反馈横幅按“结果 → 正确答案/加分数 → 下一题提示”分段播放；`FinishCheer`/`ActivityFinish` 在活动结束时播放。Choice 事件到音频文件的映射见下文“活动音频”。
+- 结束页用 `BackgroundResources[1]` 背景 + 40% 黑遮罩，两张 552×816 排名卡（水平 margin 90）：卡背景 552×602（顶部 214），胜者特效 421×421，`winhead`/`tiehead` 头部装饰，头图 152×152（顶部 270），分数 40px（顶部 428），结果 40px/opacity 0.7（顶部 488），答对/答错统计 48px（顶部 584），查看答案/重置按钮 130×130（顶部 860）。
+- 查看答案页使用 `bg_window_answer.png` / `bg_window_answer_details.png`（1338×971）面板；题目详情里的玩家小头像来自 `Play1Resources[1]` / `Play2Resources[1]`，右侧返回/重置按钮 120×120。
+- 暂停、窗口失焦或隐藏时保留当前阶段（Ready-Go 或答题中），恢复后回到原阶段而不是直接开始答题；重置清空分数与作答。
+
+### 选择题界面几何（官方 BAML）
+
+- 头部 `ChoiceActivityDisplayHeader` 为 1920×1080 网格，列宽 80/80/30/182/*/182/30/80/80，行高 35/120/84。左头像在列 1、左分数板列 3、进度条列 4、右分数板列 5、右头像列 7；头像使用 `Play1HeadLarge`/`Play2HeadLarge`。
+- 进度条容器 1125×38、圆角 19、顶部行内 `Margin="0 0 0 9"`；两段各 558×32。轨道 `#E1F2FA→#B8CED9→#C4CFDA`；左玩家从右向左填充红橙 `#E61728→#FF3826→#FFAA00`，右玩家从左向右填充蓝 `#18CEF2→#1861F3→#174BE6`，并叠加高光渐变。
+- 分数板背景 `scoreboardbackground.png`（294×120，按 182 宽缩放），分数文字 36px Bold `#FBFFEE`。
+- 题面板 1400×560、距顶 306；题目区高 300、左右 margin 60、顶部 margin 140；选项区 1280×192 按 2×2 排列。题文与选项 40px Normal 黑色，题号前缀 `1、`，选项前缀 `A、`；多选题首行缩进 14 个空格并在左上角显示绿色“多选题”标记；结算后正确选项变 `#00C881`。
+- 左右 `ChoiceOptionsControl` 各 960×214：A–D 按钮 120×120，提交按钮 200×120；左侧选项栈左对齐、提交键在左（50/30 边距、底部 80），右侧镜像。
+
+### 选择题资源
+
+`ChoiceResourcesExtension` 按索引保存资源：`Play1Resources[0]/Play2Resources[0]` 为头部与排行使用的大头像，`[1]` 为查看答案详情使用的小头像；`BackgroundResources[0]` 为开始页背景，`[1]` 为结束页背景。资源值仍是 `id://` 资源 ID，经课件 `Reference.xml` 映射为图片，不能当作外部 URL。
+
+## 活动音频
+
+`5.2.4.11451` 的活动音频配置位于安装目录 `Activities/Audios/ActivityAudios.config`。播放器只在活动定义 `IsPlayAudio=true` 时播放；资源复制到 `public/activity-audio/`，保留官方相对路径。Choice 的关键映射：
+
+| 事件 | 文件 |
+| --- | --- |
+| Reset | `click.mp3` |
+| Button | `Button.mp3` |
+| ReadyGo | `ReadyGo.mp3` |
+| AnswerButtonClick | `get_in.mp3`（官方该键绑定事件 DragIn） |
+| ClickWrong | `Choice/click_wrong.mp3` |
+| ClickCorrect | `Choice/click_correct.mp3` |
+| BackgroundMusic | `Choice/bgm.mp3` |
+| FinishCheer / AuditoriumBackground | `Choice/finish_cheer.mp3` |
+| ActivityFinish | `Judge/ActivityFinish.mp3` |
+| QuestionCountingDown | `Judge/QuestionCountingDown.mp3` |
+| QuestionCountDownEnd | `Judge/QuestionCountDownEnd.mp3` |
+| ScorePlus | `right.mp3` |
 
 ## 判断对错运行规则
+
 
 对照同一 DLL 的 `JudgeGameController`、`JudgeAnswerPanel`、`JudgeHudControl`、`JudgeProgressControl`
 反编译 C# 和 BAML→XAML，以下为静态证据；尚未执行官方窗口或取得真实 Judge 课件样本。
@@ -45,6 +87,7 @@ Choice 的集合判分依据为 `Choice.Strategy.ChoiceActivityScoreCalcRule.IsC
 
 网页采用左右答题板、中央赛道的几何重绘，得分后角色位置以 700ms 过渡移动。开始倒数为 3 秒，
 反馈固定 2 秒；这些是网页时间线，尚未复刻官方每题提示、超越/魔法攻击/冻结/冲线的完整动画。
-官方皮肤贴图、角色资源、自定义头像、音效与精确排版仍未移植，不能宣称视觉一致。
+判断活动的官方皮肤贴图、角色资源和精确排版仍未完全移植，不能宣称视觉一致。
 自动测试覆盖 XML 嵌入题目、False/缺失答案、计时校验、双人题序、可改选、超时、末题双倍、单题得分、
-暂停、画布挂载、选择模式、离页恢复、结果和重置。
+暂停、画布挂载、选择模式、离页恢复、结果和重置。选择题另有状态机与 UI 测试，覆盖 Ready-Go、
+单选即提交、多选提交、双方答错、超时、最后一题结束、暂停/恢复、结束页、查看答案与重置。

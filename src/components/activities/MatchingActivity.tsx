@@ -5,6 +5,7 @@ import type { ActivityDefinition, ActivityElement, SlideElement } from '../../ty
 import { checkMatchingAnswers, clearWrongMatchingPlacements, placeMatchingMaterial } from '../../viewer/activities/matching'
 import { matchingSession } from '../../viewer/activities/matching-session'
 import { matchingDropTarget } from '../../viewer/activities/matching-drop'
+import { playActivityAudio } from '../../viewer/activities/activity-audio'
 import { ActivityElementRenderer } from './ActivityElementRenderer'
 import { matchingStyles as styles } from './matching-styles'
 import { useMatchingMotion } from './useMatchingMotion'
@@ -83,6 +84,7 @@ export function MatchingActivity({ definition, elements, resourceMap, active, wi
     session.placements = placeMatchingMaterial(config, session.placements, id, targetId)
     session.checked = null
     session.selectedId = null
+    if (targetId) playActivityAudio(definition, 'DragIn')
     update()
   }
   const materialPoint = (element: ActivityElement) => {
@@ -224,13 +226,23 @@ export function MatchingActivity({ definition, elements, resourceMap, active, wi
       <span role='status'>{!active ? '活动已暂停' : session.checked?.complete ? '活动完成！'
         : session.checked ? `正确 ${session.checked.correctTargetIds.length} / ${config.targets.length}` : '拖动素材到空位'}</span>
       <Button type='primary' disabled={!active} onClick={() => {
-        cancel(); session.checked = checkMatchingAnswers(config, session.placements, plainText)
-        if (config.kind === 'TextMatch') for (const id of session.checked.wrongTargetIds) delete session.positions[session.placements[id]]
-        session.placements = clearWrongMatchingPlacements(config, session.placements, session.checked)
+        cancel()
+        if (config.kind === 'TextMatch') playActivityAudio(definition, 'CheckAnswer')
+        session.checked = checkMatchingAnswers(config, session.placements, plainText)
+        const checked = session.checked
+        if (checked.complete) {
+          if (config.kind === 'GapFilling') playActivityAudio(definition, 'CheckAnswer_True')
+          playActivityAudio(definition, 'AllTrue')
+        } else if (checked.wrongTargetIds.length || checked.emptyTargetIds.length) {
+          playActivityAudio(definition, 'CheckAnswer_Wrong')
+        }
+        if (config.kind === 'TextMatch') for (const id of checked.wrongTargetIds) delete session.positions[session.placements[id]]
+        session.placements = clearWrongMatchingPlacements(config, session.placements, checked)
         session.selectedId = null; update()
       }}>检查答案</Button>
       <Button disabled={!active} onClick={() => {
-        cancel(); session.placements = {}; session.positions = {}; session.selectedId = null; session.checked = null; update()
+        cancel(); playActivityAudio(definition, 'Reset')
+        session.placements = {}; session.positions = {}; session.selectedId = null; session.checked = null; update()
       }}>重新开始</Button>
     </div>
   </div>

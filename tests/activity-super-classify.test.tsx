@@ -30,6 +30,8 @@ test('超级分类复用 ClassifyConfig；重排只交换素材位置，保留�
 })
 
 test('超级分类答错恢复、答对消失、重置显示素材，播放选择暂停拖动', async () => {
+  const random = Math.random
+  Math.random = () => 0.5
   const slide = parseSlideXML(xml)
   const saved = JSON.stringify(slide)
   const container = document.createElement('div')
@@ -64,4 +66,5 @@ test('超级分类答错恢复、答对消失、重置显示素材，播放选�
   assert.equal(JSON.stringify(slide), saved)
   await act(async () => root.unmount())
   container.remove()
+  Math.random = random
 })

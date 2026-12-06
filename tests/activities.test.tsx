@@ -122,6 +122,9 @@ test('活动预览递归去除媒体和答题状态，直接背景路径参与�
 })
 
 test('分类拖动缩放、取消、判题、选择切换、重置和跨挂载恢复不修改源数据', async () => {
+  const random = Math.random
+  // 官方重置会随机重排素材；固定随机数让位置断言保持确定性。
+  Math.random = () => 0.5
   const slide = parseSlideXML(xml)
   const snapshot = JSON.stringify(slide)
   const container = document.createElement('div')
@@ -197,4 +200,5 @@ test('分类拖动缩放、取消、判题、选择切换、重置和跨挂载�
   assert.equal(JSON.stringify(slide), snapshot)
   await act(async () => root.unmount())
   container.remove()
+  Math.random = random
 })

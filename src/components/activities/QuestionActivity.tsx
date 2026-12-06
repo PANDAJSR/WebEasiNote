@@ -2,6 +2,7 @@ import { useReducer } from 'react'
 import { Button } from 'antd'
 import type { ActivityDefinition } from '../../types'
 import { getQuestionSession, gradeQuestion, resetQuestionSession } from './question-session'
+import { playActivityAudio } from '../../viewer/activities/activity-audio'
 import { questionStyles as styles } from './question-styles'
 
 interface QuestionActivityProps {
@@ -22,6 +23,7 @@ export function QuestionActivity({ definition, active }: QuestionActivityProps) 
 
   function handleSelect(id: string) {
     if (submitted) return
+    playActivityAudio(definition, 'AnswerButtonClick')
     session.selected = multiple
       ? session.selected.includes(id) ? session.selected.filter(value => value !== id) : [...session.selected, id]
       : [id]
@@ -30,18 +32,32 @@ export function QuestionActivity({ definition, active }: QuestionActivityProps) 
 
   function handleSubmit() {
     if (submitted || !session.selected.length) return
-    session.results.push(gradeQuestion(question, session.selected))
+    playActivityAudio(definition, 'Button')
+    const correct = gradeQuestion(question, session.selected)
+    session.results.push(correct)
+    if (correct) {
+      playActivityAudio(definition, 'ClickCorrect')
+      playActivityAudio(definition, 'ScorePlus')
+    } else {
+      playActivityAudio(definition, 'ClickWrong')
+    }
+    if (session.index === questions.length - 1) {
+      playActivityAudio(definition, 'ActivityFinish')
+      if (correct) playActivityAudio(definition, 'FinishCheer')
+    }
     refresh()
   }
 
   function handleNext() {
     if (!submitted || finished) return
+    playActivityAudio(definition, 'Button')
     session.index += 1
     session.selected = []
     refresh()
   }
 
   function handleReset() {
+    playActivityAudio(definition, 'Reset')
     resetQuestionSession(definition)
     refresh()
   }

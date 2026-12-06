@@ -14,8 +14,9 @@ export function parseActivities(slide: Element, elements: SlideElement[], slideI
     const id = text(node, 'Id') || ''
     const key = text(node, 'Key') || ''
     const config = child(node, 'Config')
+    const setting = child(node, 'ActivitySetting') || node
     const hotspotOffsets: Record<string, number> = {}
-    const resources = child(child(node, 'ActivitySetting') || node, 'Resources')
+    const resources = child(setting, 'Resources')
     for (const resource of Array.from(resources?.children || [])) {
       const type = text(resource, 'Type')
       const offset = text(child(resource, 'HotspotInfo') || resource, 'RelativeOffset')
@@ -26,6 +27,7 @@ export function parseActivities(slide: Element, elements: SlideElement[], slideI
     let questions: ActivityDefinition['questions']
     let judge: ActivityDefinition['judge']
     let choice: ActivityDefinition['choice']
+    let choiceAssets: ActivityDefinition['choiceAssets']
     let competition: ActivityDefinition['competition']
     let mode = 'Classical'
     try {
@@ -61,12 +63,13 @@ export function parseActivities(slide: Element, elements: SlideElement[], slideI
         judge = parsed.judge
         choice = parsed.choice
         diagnostics.push(...parsed.diagnostics)
+        if (key === 'Choice') choiceAssets = parseChoiceAssets(setting)
       } else diagnostics.push(`玩法 ${key || '未知'} 暂仅静态展示`)
     } catch {
       diagnostics.push('活动配置缺失或格式尚未支持')
     }
     if (!id || nodes.some(other => other !== node && text(other, 'Id') === id)) diagnostics.push('活动 ID 缺失或重复')
-    return { id, key, mode, categories, matching, questions, judge, choice, competition, hotspotOffsets, diagnostics, playable: !diagnostics.length,
+    return { id, key, mode, categories, matching, questions, judge, choice, choiceAssets, competition, hotspotOffsets, diagnostics, playable: !diagnostics.length,
       isPlayAudio: text(node, 'IsPlayAudio')?.toLowerCase() === 'true', rawXml: new XMLSerializer().serializeToString(node) }
   })
   for (const definition of definitions) {
@@ -80,4 +83,31 @@ export function parseActivities(slide: Element, elements: SlideElement[], slideI
     }
   }
   return definitions
+}
+
+function resourceSource(node: Element | null | undefined) {
+  const source = node ? text(node, 'Source')?.trim() : ''
+  return source?.startsWith('id://') ? source.slice('id://'.length) : undefined
+}
+
+function resourceSources(list: Element | null | undefined) {
+  return Array.from(list?.children || []).map(resourceSource).filter((source): source is string => !!source)
+}
+
+/** `ChoiceResourcesExtension` 的头像与开始/结束背景由播放控件按索引引用。 */
+function parseChoiceAssets(setting: Element): ActivityDefinition['choiceAssets'] {
+  const extension = child(setting, 'ChoiceResourcesExtension')
+  if (!extension) return undefined
+  const backgrounds = resourceSources(child(extension, 'BackgroundResources'))
+  const left = resourceSources(child(extension, 'Play1Resources'))
+  const right = resourceSources(child(extension, 'Play2Resources'))
+  const assets: NonNullable<ActivityDefinition['choiceAssets']> = {
+    leftHeadLarge: left[0],
+    leftHeadSmall: left[1],
+    rightHeadLarge: right[0],
+    rightHeadSmall: right[1],
+    background: backgrounds[0],
+    endingBackground: backgrounds[1]
+  }
+  return Object.values(assets).some(Boolean) ? assets : undefined
 }

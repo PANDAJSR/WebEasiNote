@@ -31,6 +31,16 @@ export interface ActivityCategory {
   items: { id: string; name: string }[]
 }
 
+/** Choice 官方 `ChoiceResourcesExtension`：头像与开始/结束背景都引用课件资源。 */
+export interface ChoiceAssets {
+  leftHeadLarge?: string
+  leftHeadSmall?: string
+  rightHeadLarge?: string
+  rightHeadSmall?: string
+  background?: string
+  endingBackground?: string
+}
+
 /** 保存定义保持只读；答题位置和已完成素材由放映会话单独管理。 */
 export interface ActivityDefinition {
   id: string
@@ -42,6 +52,7 @@ export interface ActivityDefinition {
   questions?: ActivityQuestion[]
   judge?: JudgeConfig
   choice?: ChoiceConfig
+  choiceAssets?: ChoiceAssets
   competition?: CompetitionConfig
   hotspotOffsets?: Record<string, number>
   playable: boolean
