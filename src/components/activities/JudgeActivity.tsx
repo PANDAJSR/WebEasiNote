@@ -68,6 +68,98 @@ function Sprite({ frames, interval, width, height, style }: {
     style={{ width, height, objectFit: 'contain', display: 'block', ...style }} />
 }
 
+/** 取故事板里按固定间隔切换的一帧；超出帧数返回 null。 */
+function effectFrame(folder: string, prefix: string, count: number, step: number, elapsed: number) {
+  if (elapsed < 0) return null
+  const index = Math.floor(elapsed / step)
+  return index < count ? judgeAsset(`animation/${folder}/${prefix}${index}.png`) : null
+}
+
+/**
+ * 官方 `JudgePlayerControl` 的攻击/受击故事板：按 `ActivityAttackType` 播放冻结、雷击、锤击
+ * 的逐帧特效。偏移、尺寸与缓动取自 11451 的 `JudgePlayerControl.xaml`。
+ */
+function CombatEffect({ type, kind, elapsed, centerX, centerY }: {
+  type: AttackType; kind: 'attack' | 'hit'; elapsed: number; centerX: number; centerY: number
+}) {
+  const Fx = ({ src, dx, dy, w, h }: { src: string | null; dx: number; dy: number; w: number; h: number }) =>
+    src ? <img src={src} alt='' draggable={false}
+      style={{ position: 'absolute', left: centerX + dx - w / 2, top: centerY + dy - h / 2,
+        width: w, height: h, objectFit: 'contain', pointerEvents: 'none' }} /> : null
+
+  if (kind === 'attack') {
+    if (type === 'Frozen') {
+      // ImageFrozenAttack：Margin 68/40，360×360 冰晶帧（90ms/帧，无限循环）。
+      const index = elapsed < 0 ? 0 : Math.floor(elapsed / 90) % 10
+      return <Fx src={judgeAsset(`animation/frozen/iceout${index}.png`)} dx={34} dy={-20} w={360} h={360} />
+    }
+    if (type === 'Lighting') {
+      // 闪电柱在 0.85s 出现并保持末帧；雷球从 +98 以 PowerEase(7) 上飞 1000。
+      const progress = Math.min(1, Math.max(0, elapsed) / 1000)
+      const y = -1000 * progress ** 7
+      const bolt = elapsed >= 850
+        ? judgeAsset(`animation/thunder/lightingout${Math.min(3, Math.floor((elapsed - 850) / 100))}.png`)
+        : null
+      const ballIndex = Math.min(3, Math.max(0, Math.floor(elapsed / 100)))
+      return <>
+        <Fx src={bolt} dx={0} dy={-261} w={192} h={500} />
+        <Fx src={judgeAsset(`animation/thunder/lightingballout${ballIndex}.png`)} dx={0} dy={49 + y} w={173} h={181} />
+      </>
+    }
+    // Hammer：120×120 锤子从 +61 匀速上飞 1000，帧循环到 0.36s 后消失。
+    const y = -1000 * Math.min(1, Math.max(0, elapsed) / 1000)
+    return <Fx src={effectFrame('hammer', 'hammerout', 4, 90, elapsed)} dx={0} dy={61 + y} w={120} h={120} />
+  }
+
+  if (type === 'Frozen') {
+    // StoryboardFrozenHit：左/中/右三列冰刺与冰球，延迟 200/0/400、每 900ms 循环。
+    const columns = [
+      { delay: 200, dx: -110, dy: -70 },
+      { delay: 0, dx: 0, dy: 10 },
+      { delay: 400, dx: 120, dy: -30 },
+    ]
+    const balls = [
+      { delay: 600, dx: -110, endY: 0 },
+      { delay: 400, dx: 0, endY: 100 },
+      { delay: 800, dx: 120, endY: 60 },
+    ]
+    return <>
+      {columns.map(column => {
+        const phase = (elapsed - column.delay) % 900
+        const src = elapsed >= column.delay && phase < 480
+          ? effectFrame('frozen', 'icehit', 3, 80, phase) : null
+        return <Fx key={`c${column.dx}`} src={src} dx={column.dx} dy={column.dy} w={120} h={220} />
+      })}
+      {balls.map(ball => {
+        const local = elapsed - ball.delay
+        const phase = local % 900
+        const src = local >= 0 && phase <= 500 ? effectFrame('frozen', 'iceballhit', 5, 100, phase) : null
+        const y = -1000 + 1000 * Math.min(1, Math.max(0, phase) / 400) ** 3
+        return <Fx key={`b${ball.dx}`} src={src} dx={ball.dx} dy={ball.endY + y} w={200} h={200} />
+      })}
+    </>
+  }
+
+  if (type === 'Lighting') {
+    // 雷球从 -1000 二次缓入落到 +100，击中特效在 0.8s 出现。
+    const y = -1000 + 1000 * Math.min(1, Math.max(0, elapsed) / 800) ** 2
+    const strike = elapsed >= 800 ? effectFrame('thunder', 'hitbylighting', 9, 100, elapsed - 800) : null
+    return <>
+      <Fx src={strike} dx={0} dy={-145} w={443} h={653} />
+      {elapsed < 1200 && <Fx src={effectFrame('thunder', 'lightingballout', 3, 100, elapsed)}
+        dx={0} dy={50 + y} w={173} h={181} />}
+    </>
+  }
+
+  // Hammer：锤子从 -1000 三次缓入砸到 0，0.38s 后冒烟。
+  const hammerY = -1000 + 1000 * Math.min(1, Math.max(0, elapsed) / 400) ** 3
+  return <>
+    <Fx src={judgeAsset('animation/hammer/hammerin.png')} dx={-36} dy={hammerY} w={302} h={281} />
+    <Fx src={elapsed >= 380 ? effectFrame('hammer', 'hitbyhammer', 8, 70, elapsed - 380) : null}
+      dx={-10} dy={-13} w={483} h={434} />
+  </>
+}
+
 /** 官方 `SetQuestion`：内嵌元素拉伸到题文区；这里保持比例缩放到面板题文区。 */
 function JudgeContent({ question, resourceMap }: { question: ActivityQuestion; resourceMap: Record<string, string> }) {
   const elements = question.contents
@@ -100,6 +192,15 @@ function JudgeRunner({ definition, resourceMap, session, side, index }: {
   const result = player?.result
   const feedbackElapsed = session.phase === 'feedback' ? Math.max(0, 2000 - session.remaining) : 0
   const delayElapsed = session.phase === 'delay' ? Math.max(0, 2000 - session.remaining) : 0
+  // 官方攻击按题号循环 `Freeze → Thunder → Press`；有失败者时攻击延迟 1s 与受击对齐。
+  const effectType = ATTACK_TYPES[index % ATTACK_TYPES.length]
+  const hasLoser = session.players.some(other => other.result !== null && other.result !== 'correct')
+  const effectDelay = result === 'correct' ? (hasLoser ? 1000 : 0) : 1000
+  const effectDuration = result === 'correct'
+    ? (effectType === 'Lighting' ? 1300 : 1000)
+    : (effectType === 'Hammer' ? 1000 : 2200)
+  const effectVisible = session.phase === 'feedback' && !!result
+    && feedbackElapsed >= effectDelay && feedbackElapsed < effectDelay + effectDuration
   const finishedWinner = session.state === 'finished' && player
     ? player.score >= (session.players[1 - side]?.score ?? 0)
     : false
@@ -142,6 +243,8 @@ function JudgeRunner({ definition, resourceMap, session, side, index }: {
     {statusIcon && <img src={statusIcon} alt='' draggable={false}
       style={{ position: 'absolute', left: statusLeft, top: 352, width: resultIcon ? 118 : 166,
         height: resultIcon ? 106 : 90, objectFit: 'contain', pointerEvents: 'none' }} />}
+    {effectVisible && <CombatEffect type={effectType} kind={result === 'correct' ? 'attack' : 'hit'}
+      elapsed={feedbackElapsed - effectDelay} centerX={centerX} centerY={540 + offset} />}
     {magic && session.phase === 'delay' && delayElapsed >= 300 && delayElapsed < 640 &&
       <img src={judgeAsset(`animation/magic/buttonspecialeffect${Math.min(10, Math.floor((delayElapsed - 300) / 30))}.png`)}
       alt='' draggable={false}
@@ -707,11 +810,22 @@ function playBattleAudio(definition: ActivityDefinition, session: Session, index
     : attackType === 'Lighting' ? 'LightingHit' : 'FrozenHit'
   const correct = session.players.filter(player => player.result === 'correct')
   const wrong = session.players.filter(player => player.result !== 'correct')
-  for (let i = 0; i < correct.length; i++) {
-    playActivityAudio(definition, 'WinnerAttack')
-    playActivityAudio(definition, attackKey)
+  // 有失败者时官方延迟 1s 播放胜者攻击与失败者受击，和角色 1s 后的攻击状态对齐。
+  const playAttack = () => {
+    for (let i = 0; i < correct.length; i++) {
+      playActivityAudio(definition, 'WinnerAttack')
+      playActivityAudio(definition, attackKey)
+    }
+    // 无失败者时官方播放 Amazing；有失败者改由黑场过渡。
+    if (correct.length && !wrong.length) playActivityAudio(definition, 'Amazing')
   }
-  if (correct.length && wrong.length) playActivityAudio(definition, hitKey)
-  if (magic) playActivityAudio(definition, 'Amazing')
-  if (wrong.length) window.setTimeout(() => playActivityAudio(definition, 'LoserComeBack'), 1500)
+  if (wrong.length) window.setTimeout(playAttack, 1000)
+  else playAttack()
+  if (wrong.length) {
+    window.setTimeout(() => playActivityAudio(definition, hitKey), 1000)
+    window.setTimeout(() => playActivityAudio(definition, 'LoserComeBack'), 2500)
+  }
+  if (magic && correct.length) {
+    window.setTimeout(() => playActivityAudio(definition, 'PlayerSpeedLine'), 2000)
+  }
 }
