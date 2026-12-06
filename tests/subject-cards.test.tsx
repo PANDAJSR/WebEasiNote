@@ -112,6 +112,42 @@ test('静态预览保留学科卡片外观且不挂载音频，返回授课后�
   } finally { await act(async () => root.unmount()) }
 })
 
+test('英语单词卡详情按钮打开四栏目弹窗并可用关闭退出', async () => {
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SlideRenderer slide={slide}
+      resourceMap={{ 'bright-audio': 'blob:bright' }} />))
+    await act(async () => (container.querySelector('[aria-label="单词详情"]') as unknown as HTMLButtonElement).click())
+    const dialog = document.querySelector('[role="dialog"][aria-label="bright 单词详情"]')
+    assert.ok(dialog)
+    assert.match(dialog.textContent || '', /阳光明媚/)
+    const semanticTab = Array.from(dialog.querySelectorAll('[role="tab"]'))
+      .find(button => button.textContent === '释义') as HTMLButtonElement
+    await act(async () => semanticTab.click())
+    assert.match(dialog.textContent || '', /明亮的/)
+    const close = Array.from(dialog.querySelectorAll('button')).find(button => button.textContent === '关闭')
+    assert.ok(close)
+    await act(async () => (close as HTMLButtonElement).click())
+    assert.equal(document.querySelector('[role="dialog"][aria-label="bright 单词详情"]'), null)
+  } finally { await act(async () => root.unmount()); container.remove() }
+})
+
+test('英语单词卡静态预览保留官方发音入口但不可点击', async () => {
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SlideRenderer slide={slide} isEditMode
+      resourceMap={{ 'bright-audio': 'blob:bright' }} />))
+    const card = container.querySelector('[data-element-id="dictionary"]') as unknown as HTMLElement
+    const buttons = card.querySelectorAll('button[aria-label="播放发音"]')
+    assert.ok(buttons.length > 0)
+    assert.ok((buttons[0] as HTMLButtonElement).disabled)
+    assert.equal(card.querySelector('audio'), null)
+  } finally { await act(async () => root.unmount()) }
+})
+
 test('汉字卡片连续朗读按钮按保存读音顺序播放，缺资源时隐藏', async () => {
   dom.HTMLMediaElement.prototype.play = function () {
     setTimeout(() => this.dispatchEvent(new dom.Event('ended')), 0)
