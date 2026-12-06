@@ -77,14 +77,17 @@ test('all reverse-engineered converter preset names have a playback keyframe', (
     'RandomBarsVertical', 'StripsDownLeft', 'StripsUpLeft', 'StripsDownRight',
     'StripsUpRight', 'Wedge', 'Wheel1', 'Wheel2', 'Wheel3', 'Wheel4', 'Wheel8',
     'WipeRight', 'WipeLeft', 'WipeDown', 'WipeUp', 'SlideFromTop', 'SlideFromBottom',
-    'SlideFromLeft', 'SlideFromRight'
+    'SlideFromLeft', 'SlideFromRight',
+    // 真实课件中出现的希沃扩展名称
+    'WipeDropIn', 'RippleInEffect', 'RotationIn', 'RotationFadeIn', 'WhirlFadeIn',
+    'JumpIn', 'InchingScaleIn', 'SpiralScaleIn', 'Line'
   ]
   const emphasis = [
     'FillColor', 'FontColor', 'Scale', 'LineColor', 'SpinningTop', 'Transparency',
     'BoldFlicker', 'BoldDisplay', 'StrokeColor', 'Underline', 'ObjectColor',
     'ComplementaryColor', 'ComplementaryColor2', 'Deepen', 'UnSaturation', 'Pulse',
     'ColorPulse', 'ColorExtension', 'Thin', 'TeeterBoard', 'Wave', 'Flicker', 'Flash',
-    'Heartbeat', 'Bounce', 'Flip'
+    'Heartbeat', 'Bounce', 'Flip', 'Shake', 'Reversal'
   ]
   const css = buildPresetAnimationKeyframesCss()
   for (const type of entranceExit) {
@@ -105,4 +108,8 @@ test('orientation and custom line paths set the expected starting motion', () =>
   assert.deepEqual(resolveTranslateInOffset(undefined, 'RightToLeft'), { x: 2000, y: 0 })
   assert.equal(resolvePresetInitialMotion({ ...animation('Fly'), orientation: 'RightToLeft' }).transform, 'translate3d(100%, 0, 0)')
   assert.equal(resolvePresetInitialMotion(animation('Fade')).transform, 'none')
+  assert.equal(resolvePresetInitialMotion(animation('WipeDropIn')).clip, 'inset(0 0 100% 0)')
+  assert.match(resolvePresetInitialMotion(animation('RippleInEffect')).clip, /^circle\(0%/)
+  assert.match(resolvePresetInitialMotion(animation('RotationIn')).transform, /^rotate\(-180deg\)/)
+  assert.match(resolvePresetInitialMotion(animation('Line')).clip, /^inset\(0 100%/)
 })

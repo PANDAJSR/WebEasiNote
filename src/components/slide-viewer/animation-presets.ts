@@ -6,7 +6,10 @@ export type PresetAnimationFamily = 'entrance' | 'exit' | 'emphasis'
 const entranceExitTypes = new Set([
   'fly', 'blinds', 'dissolve', 'fade', 'randomline', 'spiral', 'wipe', 'whirl',
   'bounce', 'drop', 'flow', 'cycle', 'scale', 'box', 'checkerboard', 'circle',
-  'diamond', 'plus', 'barn', 'randombars', 'strips', 'wedge', 'wheel'
+  'diamond', 'plus', 'barn', 'randombars', 'strips', 'wedge', 'wheel',
+  // 真实课件里保存的希沃扩展类型；此前落到 Appearance 的 FadeIn 兜底。
+  'wipedropin', 'rippleineffect', 'rotationin', 'rotationfadein', 'whirlfadein',
+  'jumpin', 'inchingscalein', 'spiralscalein', 'line'
 ])
 
 const emphasisTypes = new Set([
@@ -14,7 +17,7 @@ const emphasisTypes = new Set([
   'bolddisplay', 'strokecolor', 'underline', 'objectcolor', 'complementarycolor',
   'complementarycolor2', 'deepen', 'unsaturation', 'pulse', 'colorpulse',
   'colorextension', 'thin', 'teeterboard', 'wave', 'flicker', 'flash', 'heartbeat',
-  'flip', 'emphasisbounce', 'emphasisscale'
+  'flip', 'emphasisbounce', 'emphasisscale', 'shake', 'reversal'
 ])
 
 const filterTypes = new Set([
@@ -108,6 +111,12 @@ function buildEffectKeyframes(name: string, effect: string, emphasis: boolean): 
     `
     if (['spinningtop', 'flip', 'teeterboard', 'wave'].includes(effect)) return `
       @keyframes ${name} { 0%, 100% { transform: none; } 25% { transform: rotateY(80deg) rotate(-7deg); } 50% { transform: rotateY(180deg) rotate(7deg); } 75% { transform: rotateY(280deg) rotate(-4deg); } }
+    `
+    if (effect === 'shake') return `
+      @keyframes ${name} { 0%, 100% { transform: none; } 15% { transform: translateX(-8%); } 30% { transform: translateX(8%); } 45% { transform: translateX(-6%); } 60% { transform: translateX(6%); } 75% { transform: translateX(-3%); } }
+    `
+    if (effect === 'reversal') return `
+      @keyframes ${name} { 0%, 100% { transform: none; } 50% { transform: scaleX(-1); } }
     `
     const filter = effect === 'unsaturation' ? 'saturate(0)' : effect === 'deepen' ? 'brightness(.55)' :
       effect.includes('color') || effect === 'objectcolor' || effect === 'strokecolor' ? 'hue-rotate(160deg) saturate(2)' :
@@ -205,6 +214,22 @@ export function resolvePresetInitialMotion(animation: ElementAnimation): PresetI
   else if (type.includes('plus')) clip = 'polygon(45% 0,55% 0,55% 45%,100% 45%,100% 55%,55% 55%,55% 100%,45% 100%,45% 55%,0 55%,0 45%,45% 45%)'
   else if (type.includes('spiral') || type.includes('whirl')) transform = `rotate(-${180 * scale}deg) scale(.1)`
   else if (type.includes('cycle')) transform = 'rotateY(90deg) scale(.4)'
+  else if (type.includes('wipedrop')) {
+    transform = `translate3d(0, ${-30 * scale}%, 0)`
+    clip = 'inset(0 0 100% 0)'
+  }
+  else if (type.includes('ripple')) {
+    transform = 'scale(.15)'
+    clip = 'circle(0% at 50% 50%)'
+  }
+  else if (type.includes('rotation')) transform = `rotate(-${180 * scale}deg) scale(.2)`
+  else if (type.includes('jump')) transform = `translate3d(0, ${60 * scale}%, 0) scale(.9)`
+  else if (type.includes('inchingscale')) transform = 'scale(.2)'
+  else if (type.includes('spiralscale')) transform = `rotate(-${180 * scale}deg) scale(.05)`
+  else if (type === 'line') {
+    transform = 'none'
+    clip = 'inset(0 100% 0 0)'
+  }
   else if (type.includes('bounce') || type.includes('drop')) transform = `translate3d(0, ${-100 * scale}%, 0) scale(.8)`
   else if (type.includes('flow')) transform = `translate3d(0, ${100 * scale}%, 0)`
   else if (type.includes('scale')) transform = `scale(${magnitude === 'weak' ? 0.7 : magnitude === 'strong' ? 0.01 : 0.35})`
