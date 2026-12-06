@@ -35,7 +35,9 @@ export function parseActivities(slide: Element, elements: SlideElement[], slideI
       if (!config) throw new Error('缺少 Config')
       if (key === 'Classify' || key === 'SuperClassify') {
         ;({ categories, mode } = parseClassificationConfig(config))
-        if (mode !== 'Classical' && mode !== '0') diagnostics.push('暂不支持分类对抗模式')
+        // 官方只有 Classify 在 Fighting 模式下创建 ClassifyGameController；超级分类没有对抗玩法。
+        if (mode === 'Fighting' && key !== 'Classify') diagnostics.push('超级分类不支持对抗模式')
+        else if (mode !== 'Classical' && mode !== 'Fighting') diagnostics.push('无法识别的分类模式')
         diagnostics.push(...validateActivityMembers(id, categories, elements))
       } else if (key === 'TextMatch' || key === 'GapFilling') {
         const parsed = parseMatchingConfig(key, config)

@@ -60,7 +60,22 @@ test('活动保存契约：角色、嵌套富文本/内容、ID 关联、旧 JSO
   const invalid = parseSlideXML(xml.replace('<Id>apple</Id><Name>', '<Id>missing</Id><Name>'))
   assert.equal(invalid.activities?.[0].playable, false)
   assert.ok(invalid.issues.some(issue => issue.value?.includes('无法关联')))
-  for (const changed of [xml.replace('Classical', 'Fighting'), xml.replace('<Key>Classify</Key>', '<Key>GapFilling</Key>'),
+  // 官方 `ClassifyActivityMode.Fighting` 由 ClassifyGameController 支持；超级分类没有对抗模式。
+  const fighting = parseSlideXML(xml.replace('Classical', 'Fighting'))
+  assert.equal(fighting.activities?.[0].playable, true)
+  assert.equal(fighting.activities?.[0].mode, 'Fighting')
+  const superFighting = parseSlideXML(xml.replace('<Key>Classify</Key>', '<Key>SuperClassify</Key>')
+    .replace('Classical', 'Fighting'))
+  assert.equal(superFighting.activities?.[0].playable, false)
+  const legacyFighting = parseSlideXML(xml.replace(/<Config>[\s\S]*?<\/Config>/,
+    `<Config>${JSON.stringify({ ClassifyActivityMode: 'Fighting', Classifies: [
+      { Id: 'fruit', Name: '水果', Items: [{ Id: 'apple', Name: '苹果' }] },
+      { Id: 'animal', Name: '动物', Items: [{ Id: 'cat', Name: '小猫' }] }
+    ] })}</Config>`))
+  assert.equal(legacyFighting.activities?.[0].mode, 'Fighting')
+  assert.equal(legacyFighting.activities?.[0].playable, true)
+  for (const changed of [xml.replace('<Key>Classify</Key>', '<Key>GapFilling</Key>'),
+    xml.replace(/<ClassifyActivityMode>Classical<\/ClassifyActivityMode>/, '<ClassifyActivityMode>Unknown</ClassifyActivityMode>'),
     xml.replace(/<Config>[\s\S]*?<\/Config>/, '<Config>invalid</Config>')]) {
     assert.equal(parseSlideXML(changed).activities?.[0].playable, false)
   }

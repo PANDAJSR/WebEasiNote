@@ -6,6 +6,7 @@ import { playClassificationFeedback } from './classification-feedback'
 import { playActivityAudio } from './activity-audio'
 import { pointerToSlide } from '../pointer-coordinates'
 import { shuffledMaterialPositions } from './shuffle'
+import { classifyGame, finishClassifyGame, isClassifyFighting, resetClassifyGame, scoreClassifyDrop } from './classify-game'
 
 // 定义随文档解析创建，选择操作只复制页面；WeakMap 在文档释放后自动回收。
 const sessions = new WeakMap<ActivityDefinition, Set<string>>()
@@ -19,6 +20,15 @@ function acceptedFor(definition: ActivityDefinition) {
   let accepted = sessions.get(definition)
   if (!accepted) { accepted = new Set(); sessions.set(definition, accepted) }
   return accepted
+}
+// 对抗分类只有 `playing` 阶段允许拖放；开始页/Ready-Go/结算页隐藏全部活动成员。
+function canInteract(definition: ActivityDefinition) {
+  return !isClassifyFighting(definition) || classifyGame(definition).stage === 'playing'
+}
+function hiddenForGame(definition: ActivityDefinition) {
+  if (!isClassifyFighting(definition)) return false
+  const stage = classifyGame(definition).stage
+  return stage === 'ready' || stage === 'readygo' || stage === 'finished'
 }
 interface Gesture {
   pointerId: number
@@ -75,7 +85,7 @@ export function useActivityPlayback(slide: SlideData, scale: number, active: boo
   const handleStart = (event: ReactPointerEvent<HTMLDivElement>, element: SlideElement) => {
     const definition = definitionFor(element)
     if (!active || !definition || element.type !== 'activity' || element.role !== 'material'
-      || acceptedFor(definition).has(element.id) || !available(element)
+      || acceptedFor(definition).has(element.id) || !available(element) || !canInteract(definition)
       || gesture.current || finishFeedback.current || event.button !== 0 || !(scale > 0)) return
     if (!definition.categories.some(category => category.items.some(item => item.id === element.id))) return
     // 动画中的坐标由播放器控制，等动画结束后才能抓取。
@@ -103,10 +113,14 @@ export function useActivityPlayback(slide: SlideData, scale: number, active: boo
     if (!current || event.pointerId !== current.pointerId) return
     event.preventDefault()
     event.stopPropagation()
-    if (active && available(current.material)) {
+    if (active && available(current.material) && canInteract(current.definition)) {
       const next = position(event, current)
       const result = classificationDrop(current.definition, slide.elements.filter(available), current.material, next.x, next.y)
       const container = classificationContainer(current.definition, slide.elements.filter(available), current.material, next.x, next.y)
+      // 官方 `ClassifyActivityBehaviorController.Accept/Except` 在松手时立即计分。
+      if (result !== 'outside' && isClassifyFighting(current.definition)) {
+        scoreClassifyDrop(current.definition, result === 'correct')
+      }
       if (result === 'outside') {
         positionsFor(current.definition).set(current.material.id, next)
       } else {
@@ -125,7 +139,11 @@ export function useActivityPlayback(slide: SlideData, scale: number, active: boo
               const total = current.definition.categories.reduce((sum, category) => sum + category.items.length, 0)
               const before = accepted.size
               accepted.add(current.material.id)
-              if (before < total && accepted.size === total) playActivityAudio(current.definition, 'AllTrue')
+              if (before < total && accepted.size === total) {
+                playActivityAudio(current.definition, 'AllTrue')
+                // 官方 Completed() 将 Fighting 状态切到 Finished 并显示排行页。
+                if (isClassifyFighting(current.definition)) finishClassifyGame(current.definition)
+              }
             }
             setPreview(null)
             setSettlingId(null)
@@ -145,6 +163,7 @@ export function useActivityPlayback(slide: SlideData, scale: number, active: boo
     const definition = definitionFor(element)
     const accepted = !!definition && acceptedFor(definition).has(element.id)
     const saved = definition && positionsFor(definition).get(element.id)
+    const hidden = !!definition && hiddenForGame(definition)
     return { touchAction: 'none',
       transformOrigin: 'center',
       ...(element.role === 'container' ? { scale: hoveredId === element.id ? '1.2' : '1', transition: 'scale 150ms linear' } : {}),
@@ -152,10 +171,13 @@ export function useActivityPlayback(slide: SlideData, scale: number, active: boo
       ...(active && element.role === 'material' && definition ? { cursor: preview?.id === element.id ? 'grabbing' : 'grab' } : {}),
       ...(preview?.id === element.id ? { left: preview.x, top: preview.y, zIndex: 5 } : {}),
       ...(settlingId === element.id ? { pointerEvents: 'none' } : {}),
-      ...(accepted ? { visibility: 'hidden', pointerEvents: 'none' } : {}) }
+      ...(accepted ? { visibility: 'hidden', pointerEvents: 'none' } : {}),
+      ...(hidden ? { visibility: 'hidden', pointerEvents: 'none' } : {}) }
   }
   return {
     feedback, playable, style,
+    // Fighting 阶段切换会改变成员可见性和拖放门控，需要让 SlideRenderer 重新计算元素样式。
+    refresh: () => refresh(value => value + 1),
     handlers: (element: SlideElement) => element.type === 'activity' ? {
       'data-activity-control': 'true', 'data-prevent-swipe': 'true',
       onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => handleStart(event, element),
@@ -171,6 +193,7 @@ export function useActivityPlayback(slide: SlideData, scale: number, active: boo
       positionsFor(definition).clear()
       // 官方 DoResetAction 对 Classify/SuperClassify 都会执行 RandomizeElementBounds。
       shuffledMaterialPositions(definition, slide.elements).forEach((point, id) => positionsFor(definition).set(id, point))
+      if (isClassifyFighting(definition)) resetClassifyGame(definition)
       setFeedback('')
       refresh(value => value + 1)
     }

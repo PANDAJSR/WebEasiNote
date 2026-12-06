@@ -1,6 +1,14 @@
 import type { ActivityCategory } from '../../types'
 import { getDirectChildElement as child, getDirectChildText as text } from '../xml-utils'
 
+/** 官方枚举 `ClassifyActivityMode { Classical, Fighting }`，旧 JSON 也可能保存为 0/1。 */
+function normalizeMode(value: string) {
+  const normalized = value.trim().toLowerCase()
+  if (normalized === '1' || normalized === 'fighting') return 'Fighting'
+  if (!normalized || normalized === '0' || normalized === 'classical') return 'Classical'
+  return value
+}
+
 export function parseClassificationConfig(config: Element) {
   let categories: ActivityCategory[]
   let mode = 'Classical'
@@ -26,7 +34,7 @@ export function parseClassificationConfig(config: Element) {
           .map(item => ({ id: text(item, 'Id') || '', name: text(item, 'Name') || '' })) }))
     mode = text(typed, 'ClassifyActivityMode') || mode
   }
-  return { categories, mode }
+  return { categories, mode: normalizeMode(mode) }
 }
 
 export function validateActivityMembers(id: string, categories: ActivityCategory[],
