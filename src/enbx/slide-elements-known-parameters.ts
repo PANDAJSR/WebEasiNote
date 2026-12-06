@@ -19,7 +19,12 @@ export const KNOWN_PARAMETERS: Record<string, Set<string>> = {
     'Rotation',
     'BorderThickness',
     'BorderType',
+    'BorderBrush',
+    'Fill',
     'RichText',
+    'Hyperlink',
+    'ShowRotateOrigin',
+    'SaveInfoMetadata',
     'Animations'
   ]),
   Shape: new Set([
@@ -36,10 +41,35 @@ export const KNOWN_PARAMETERS: Record<string, Set<string>> = {
     'FillRule',
     'PathFillRule',
     'Geometry',
+    'PathGeometry',
+    'ShapePaths',
     'Thickness',
     'LineType',
+    'PenSetting',
+    'Line',
     'InlineText',
-    'Effects'
+    'TextWidth',
+    'TextMargin',
+    'TextContainerMargin',
+    'IsTextLocationCustomize',
+    'FlipHorizontal',
+    'FlipVertical',
+    'Effects',
+    'Hyperlink',
+    'ShowRotateOrigin',
+    'SaveInfoMetadata',
+    'Animations'
+  ]),
+  AITool: new Set([
+    'I18nKey', 'Type', 'AddUrl', 'AddWindowDefaultSize', 'EditUrl', 'EditWindowDefaultSize',
+    'PreviewButtonText', 'PreviewUrl', 'PreviewWindowDefaultSize', 'DisplayButtonText', 'DisplayUrl',
+    'PreviewOrDisplayButtonRect', 'Id', 'X', 'Y', 'Width', 'Height', 'Rotation', 'RotateOrigin',
+    'ShowRotateOrigin', 'IsLocked', 'CanClone', 'Hyperlink', 'HasMask', 'SaveInfoMetadata', 'Animations'
+  ]),
+  OnlineDocument: new Set([
+    'Title', 'Extension', 'ResourceId', 'Id', 'X', 'Y', 'Width', 'Height', 'Rotation',
+    'RotateOrigin', 'ShowRotateOrigin', 'IsLocked', 'CanClone', 'Hyperlink', 'HasMask',
+    'SaveInfoMetadata', 'Animations'
   ]),
   Picture: new Set([
     'Hyperlink', 'HasMask', 'RotateOrigin', 'SaveInfoMetadata',

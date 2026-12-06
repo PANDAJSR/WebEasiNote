@@ -28,6 +28,8 @@ const sharedPlans = new WeakMap<SlideElement, { slide: SlideData; plan: RenderIt
 
 function toDrawing(element: SlideElement, blocked: Set<string>): StaticDrawing | null {
   if (element.type !== 'shape' || !element.staticCacheSafe) return null
+  // 带 Hyperlink 的形状必须保留独立 DOM，才能挂透明跳转热区。
+  if (element.hyperlink) return null
   if ([element.id, element.groupId, ...(element.groupAncestorIds || [])].some(id => id && blocked.has(id))) return null
   const shape = element as ShapeElement
   if (shape.inlineText?.length || shape.shadow || shape.reflection

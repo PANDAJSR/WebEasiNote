@@ -41,7 +41,8 @@ export interface VocabularyPageElement extends SubjectBounds {
 }
 export interface ResourceCardElement extends SubjectBounds {
   type: 'resourceCard'
-  kind: 'WebPresentationCard2' | 'TeachingDrawingBoardCard' | 'NoBookExperiment' | 'AIToolCard' | 'PhysicalGraph'
+  kind: 'WebPresentationCard2' | 'TeachingDrawingBoardCard' | 'NoBookExperiment' | 'AIToolCard' | 'AITool'
+    | 'OnlineDocument' | 'PhysicalGraph'
   title: string
   subtitle: string
   thumbnail: string

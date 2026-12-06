@@ -6,7 +6,7 @@ import {
   DEFAULT_TRANSFORM,
   ENABLE_TRANSITION_DEBUG_LOG,
   FADE_TRANSITION_KEY,
-  isCircleInTransition,
+  isCircleRevealTransition,
   isDirectionalSlideTransition,
   isLineRevealTransition,
   LINE_REVEAL_TRANSITION_KEY,
@@ -90,7 +90,7 @@ export function useSlideTransitions({
     const shouldAnimateTransition =
       resolvedTransitionKey === FADE_TRANSITION_KEY
       || isDirectionalSlideTransition(resolvedTransitionKey)
-      || isCircleInTransition(resolvedTransitionKey)
+      || isCircleRevealTransition(resolvedTransitionKey)
       || isLineRevealTransition(resolvedTransitionKey)
     const rawDuration = activeTransitionFromSlide?.transition?.durationMs ?? DEFAULT_FADE_DURATION_MS
     const transitionDurationMs = Math.max(0, Math.min(rawDuration, MAX_FADE_DURATION_MS))
@@ -98,7 +98,7 @@ export function useSlideTransitions({
       isNonThumbnailBack
       && (
         isDirectionalSlideTransition(resolvedTransitionKey)
-        || isCircleInTransition(resolvedTransitionKey)
+        || isCircleRevealTransition(resolvedTransitionKey)
         || isLineRevealTransition(resolvedTransitionKey)
       )
 

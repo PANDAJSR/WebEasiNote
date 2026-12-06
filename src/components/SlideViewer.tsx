@@ -18,6 +18,7 @@ import { slideInfoBarHeight } from './slide-viewer/constants'
 import { clearRasterCache } from '../rendering/rasterCache'
 import { usePageNavigation } from './slide-viewer/usePageNavigation'
 import type { PlaybackSelection } from '../viewer/usePlaybackSelection'
+import { normalizeSlideId, parseElementHyperlink } from '../viewer/element-hyperlink'
 
 interface SlideViewerProps {
   slide: SlideData
@@ -151,6 +152,18 @@ export function SlideViewer({
     if (target.closest('[data-activity-control="true"]')) return
     if (target.closest('[data-slide-element="true"]')) return
     handleNextSlide('click')
+  }
+
+  /** 真实课件里 `swaction://SlideJump` 远多于网页链接；按 SlideId 跳转到对应页。 */
+  const handleElementHyperlink = (uri: string) => {
+    const action = parseElementHyperlink(uri)
+    if (!action) return
+    if (action.type === 'url') {
+      window.open(action.url, '_blank', 'noopener,noreferrer')
+      return
+    }
+    const target = slides.findIndex(item => normalizeSlideId(item.id) === normalizeSlideId(action.slideId))
+    if (target >= 0) void onSlideChange(target, 'programmatic')
   }
 
   const handleSlideContainerClick = (event: React.MouseEvent<HTMLDivElement>) => {
@@ -292,6 +305,7 @@ export function SlideViewer({
                       )
                       : undefined
                   }
+                  onElementHyperlink={isCurrent && !isEditMode ? handleElementHyperlink : undefined}
                   onEditElementDrag={isCurrent && isEditMode ? onEditElementDrag : undefined}
                   onEditElementResize={isCurrent && isEditMode ? onEditElementResize : undefined}
                   onEditTextUpdate={isCurrent && isEditMode ? onEditElementTextUpdate : undefined}

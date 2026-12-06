@@ -367,9 +367,13 @@ export function parseSlideElements(elementsNode: Element, options: ParseElements
         break
       }
     }
-    if (tagName !== 'Group') {
-      const hyperlink = getDirectChildText(node, 'Hyperlink')
-      if (hyperlink) for (const element of parsedElements.slice(parsedStart)) element.hyperlink = hyperlink
+    // Group 自身也可能带 Hyperlink；子元素已有个体链接时保留个体链接，
+    // 否则继承组链接，避免只有组级链接的可点击组合失效。
+    const hyperlink = getDirectChildText(node, 'Hyperlink')
+    if (hyperlink) {
+      for (const element of parsedElements.slice(parsedStart)) {
+        if (!element.hyperlink) element.hyperlink = hyperlink
+      }
     }
     applySelectionFlags(node, parsedElements, parsedStart)
   })

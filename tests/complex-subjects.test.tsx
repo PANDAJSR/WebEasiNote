@@ -52,9 +52,11 @@ test('复杂元素解析保留曲线、相机、图表系列、课件资源及�
     <WebPresentationCard2><Title>网页</Title><DisplayUrl>https://example.com/lesson</DisplayUrl><Thumbnail>Resources/cover.jpg</Thumbnail></WebPresentationCard2>
     <QuestionCard><QuestionTypeName>单选题</QuestionTypeName><QuestionSource>Resources/question.png</QuestionSource><OptionSource>id://options</OptionSource><AnswerSource>Resources/answer.png</AnswerSource><AnalysisSource>Resources/analysis.png</AnalysisSource><ImageScale>0.25</ImageScale></QuestionCard>
     <DictationCard><Title>Unit 1</Title><UnitsInfos><Unit><WordsInfos><Word><Word>hello</Word><FemaleAudioUri>Resources/hello.mp3</FemaleAudioUri></Word></WordsInfos></Unit></UnitsInfos></DictationCard>
+    <AITool><I18nKey>ai.tool.title.aiExercise</I18nKey><Type>2</Type><DisplayButtonText>开始答题</DisplayButtonText><DisplayUrl>https://bloom.example/quiz</DisplayUrl><Id>ai-tool</Id><Width>1280</Width><Height>720</Height></AITool>
+    <OnlineDocument><Title>鸿合教学一体机试卷</Title><Extension>.docx</Extension><ResourceId>doc-resource</ResourceId><Id>online-doc</Id><X>554</X><Y>81</Y><Width>428</Width><Height>54</Height></OnlineDocument>
     </Elements></Group>`)
   assert.deepEqual(result.issues, [])
-  assert.deepEqual(result.elements.map(e => e.type), ['mathFunction', 'solarSystem', 'chart', 'resourceCard', 'resourceCard', 'questionCard', 'dictationCard'])
+  assert.deepEqual(result.elements.map(e => e.type), ['mathFunction', 'solarSystem', 'chart', 'resourceCard', 'resourceCard', 'questionCard', 'dictationCard', 'resourceCard', 'resourceCard'])
   const [fn, globe, chart] = result.elements
   assert.ok(fn.type === 'mathFunction' && globe.type === 'solarSystem' && chart.type === 'chart')
   assert.equal(fn.x, 62)
@@ -64,6 +66,18 @@ test('复杂元素解析保留曲线、相机、图表系列、课件资源及�
   assert.deepEqual(globe.cameraLook, [0, 9, -1])
   assert.equal(globe.textures.Satellite, 'Resources/earth.jpg')
   assert.equal(chart.data[0].values[1].text, '-3')
+  const aiTool = result.elements[7]
+  const onlineDocument = result.elements[8]
+  assert.ok(aiTool.type === 'resourceCard' && onlineDocument.type === 'resourceCard')
+  assert.equal(aiTool.kind, 'AITool')
+  assert.equal(aiTool.displayUrl, 'https://bloom.example/quiz')
+  assert.equal(aiTool.buttonContent, '开始答题')
+  assert.equal(aiTool.layoutWidth, 1280)
+  assert.equal(onlineDocument.kind, 'OnlineDocument')
+  assert.equal(onlineDocument.title, '鸿合教学一体机试卷')
+  assert.equal(onlineDocument.subtitle, '.docx')
+  assert.equal(onlineDocument.layoutWidth, 428)
+  assert.equal(onlineDocument.layoutHeight, 54)
   assert.ok(fn.rawXml?.includes('FunctionCollection'))
   const slide = { elements: result.elements } as SlideData
   assert.deepEqual([...subjectResourcePaths([slide])].sort(), ['Resources/analysis.png', 'Resources/answer.png', 'Resources/climate.jpg', 'Resources/cover.jpg', 'Resources/earth.jpg', 'Resources/hello.mp3', 'Resources/question.png'])

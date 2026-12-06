@@ -16,6 +16,7 @@ import { ActivityControls } from './activities/ActivityControls'
 import { ActivityOverlays } from './activities/ActivityOverlays'
 import { QuestionActivityChrome } from './activities/QuestionChrome'
 import { AnnotationSurface } from './annotation/AnnotationSurface'
+import { elementHyperlinkLabel, parseElementHyperlink } from '../viewer/element-hyperlink'
 interface SlideRendererProps {
   slide: SlideData
   scale?: number
@@ -25,6 +26,8 @@ interface SlideRendererProps {
   elementDisplayStyles?: Record<string, CSSProperties>
   elementRenderStates?: Record<string, boolean>
   onElementClick?: (elementId: string) => boolean
+  /** 播放态执行元素 `Hyperlink`；编辑态不挂载跳转热区。 */
+  onElementHyperlink?: (uri: string) => void
   onEditElementDrag?: (elementId: string, nextX: number, nextY: number) => void
   onEditElementResize?: (elementId: string, nextX: number, nextY: number, nextWidth: number, nextHeight: number) => void
   onEditTextUpdate?: (elementId: string, nextTextLines: TextLine[]) => void
@@ -35,6 +38,13 @@ interface SlideRendererProps {
   textStyleCommand?: TextStyleCommand | null
   playbackSelection?: PlaybackSelection
 }
+// 这些元素没有内置交互控件，可以在整个元素矩形上挂 `Hyperlink` 热区；
+// 音频/视频/Flash/学科卡片等保留自身按钮，避免透明按钮遮挡播放控件。
+const hyperlinkHotspotTypes = new Set([
+  'text', 'shape', 'picture', 'table', 'chart', 'topic', 'mathFormula', 'geometry',
+  'cylinder', 'cone', 'cube', 'ink', 'unknown'
+])
+
 /**
  * 幻灯片渲染器 - 使用 DOM 实现矢量渲染
  */
@@ -47,6 +57,7 @@ export function SlideRenderer({
   elementDisplayStyles = {},
   elementRenderStates = {},
   onElementClick,
+  onElementHyperlink,
   onEditElementDrag,
   onEditElementResize,
   onEditTextUpdate,
@@ -311,6 +322,24 @@ export function SlideRenderer({
                       ids: [...(previous.slide === slide ? previous.ids.filter(item => item !== id) : []), id] }))}
                   />
                 </div>
+                {!isEditMode && !interacting && onElementHyperlink && element.hyperlink
+                  && hyperlinkHotspotTypes.has(element.type)
+                  && elementDisplayStyles[element.id]?.visibility !== 'hidden'
+                  && elementDisplayStyles[element.id]?.display !== 'none'
+                  && Number(elementDisplayStyles[element.id]?.opacity ?? 1) > 0
+                  && parseElementHyperlink(element.hyperlink) && (
+                  <button type='button' data-element-hyperlink={element.id}
+                    data-subject-control='true' data-prevent-swipe='true'
+                    aria-label={elementHyperlinkLabel(parseElementHyperlink(element.hyperlink)!)}
+                    style={{ position: 'absolute', inset: 0, zIndex: 20, border: 0, margin: 0,
+                      padding: 0, background: 'transparent', cursor: 'pointer' }}
+                    onPointerDown={event => event.stopPropagation()}
+                    onMouseDown={event => event.stopPropagation()}
+                    onClick={event => {
+                      event.stopPropagation()
+                      onElementHyperlink(element.hyperlink!)
+                    }} />
+                )}
                 {isEditMode && canEditText && editingTextElementId === element.id && (
                   <EditableTextOverlay
                     textLines={overlayTextLines}

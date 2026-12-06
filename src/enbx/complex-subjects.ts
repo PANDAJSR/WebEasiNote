@@ -16,7 +16,8 @@ export function parseComplexSubject(node: Element) {
     case 'DictationCard': return parseDictationCard(node)
     case 'Chart': return parseChart(node)
     case 'WebPresentationCard2': case 'TeachingDrawingBoardCard': case 'NoBookExperiment':
-    case 'AIToolCard': case 'PhysicalGraph': return parseResourceCard(node)
+    case 'AIToolCard': case 'AITool': case 'OnlineDocument': case 'PhysicalGraph':
+      return parseResourceCard(node)
     default: return null
   }
 }
@@ -56,15 +57,20 @@ export function parseVocabularyPage(node: Element): VocabularyPageElement {
 
 export function parseResourceCard(node: Element): ResourceCardElement {
   const kind = node.tagName as ResourceCardElement['kind']
+  const box = bounds(node)
   const layout = text(node, 'LayoutSize').split(',').map(Number)
-  return { ...bounds(node), type: 'resourceCard', kind,
-    title: text(node, 'Title') || text(node, 'ElementName'), subtitle: text(node, 'Text'),
+  const inline = kind === 'OnlineDocument' || kind === 'AITool'
+  return { ...box, type: 'resourceCard', kind,
+    title: text(node, 'Title') || text(node, 'ElementName') || (kind === 'AITool' ? 'AI 工具' : ''),
+    subtitle: text(node, 'Text') || text(node, 'Extension'),
     thumbnail: text(node, 'Thumbnail') || text(node, 'ThumbUri') || text(node, 'Thumb') || text(node, 'ImageUri'),
     icon: text(node, 'IconUri'), buttonImage: text(node, 'ButtonImageUri'), displayUrl: text(node, 'DisplayUrl'),
-    buttonContent: text(node, 'ButtonContent') || '打开', titleVisible: boolean(node, 'IsTitleVisible', true),
+    buttonContent: text(node, 'ButtonContent') || text(node, 'DisplayButtonText') || '打开',
+    titleVisible: boolean(node, 'IsTitleVisible', true),
     thumbnailVisible: boolean(node, 'IsThumbnailVisible', true),
-    layoutWidth: layout[0] > 0 ? layout[0] : kind === 'TeachingDrawingBoardCard' ? 219 : 200,
-    layoutHeight: layout[1] > 0 ? layout[1] : kind === 'TeachingDrawingBoardCard' ? 279 : kind === 'NoBookExperiment' ? 207 : 200 }
+    layoutWidth: inline ? box.width : layout[0] > 0 ? layout[0] : kind === 'TeachingDrawingBoardCard' ? 219 : 200,
+    layoutHeight: inline ? box.height : layout[1] > 0 ? layout[1]
+      : kind === 'TeachingDrawingBoardCard' ? 279 : kind === 'NoBookExperiment' ? 207 : 200 }
 }
 
 export function parseQuestionCard(node: Element): QuestionCardElement {

@@ -9,6 +9,7 @@ import {
   CIRCLE_IN_END_CLIP_PATH,
   CIRCLE_IN_START_CLIP_PATH,
   CIRCLE_IN_TRANSITION_KEY,
+  CIRCLE_OUT_TRANSITION_KEY,
   DEFAULT_TRANSFORM,
   FADE_TRANSITION_KEY,
   LINE_REVEAL_TRANSITION_KEY,
@@ -33,6 +34,7 @@ interface SlideViewerLayerProps {
   elementDisplayStyles?: Record<string, React.CSSProperties>
   elementRenderStates?: Record<string, boolean>
   onElementClick?: (elementId: string) => boolean
+  onElementHyperlink?: (uri: string) => void
   onEditElementDrag?: (elementId: string, nextX: number, nextY: number) => void
   onEditElementResize?: (
     elementId: string,
@@ -63,6 +65,7 @@ export function SlideViewerLayer({
   elementDisplayStyles,
   elementRenderStates,
   onElementClick,
+  onElementHyperlink,
   onEditElementDrag,
   onEditElementResize,
   onEditTextUpdate,
@@ -83,14 +86,17 @@ export function SlideViewerLayer({
   const isTransitionRunning = transitionState?.phase === 'running'
   const transitionKey = transitionState?.key || 'None'
   const isReverseBackTransition = Boolean(transitionState?.isReverseBackTransition)
-  const shouldUseMaskTopLayer =
-    transitionKey === CIRCLE_IN_TRANSITION_KEY || transitionKey === LINE_REVEAL_TRANSITION_KEY
+  const isCircleOut = transitionKey === CIRCLE_OUT_TRANSITION_KEY
+  const shouldUseMaskTopLayer = transitionKey === CIRCLE_IN_TRANSITION_KEY
+    || isCircleOut || transitionKey === LINE_REVEAL_TRANSITION_KEY
   const zIndex = shouldUseMaskTopLayer
     ? transitionKey === LINE_REVEAL_TRANSITION_KEY
       ? isLeaving ? 2 : isCurrent ? 1 : 0
-      : isReverseBackTransition
+      : isCircleOut
         ? isEntering ? 2 : isCurrent ? 1 : 0
-        : isLeaving ? 2 : isCurrent ? 1 : 0
+        : isReverseBackTransition
+          ? isEntering ? 2 : isCurrent ? 1 : 0
+          : isLeaving ? 2 : isCurrent ? 1 : 0
     : isCurrent ? 2 : isLeaving ? 1 : 0
   const isFadeTransition = transitionKey === FADE_TRANSITION_KEY
   const isCircleIn = transitionKey === CIRCLE_IN_TRANSITION_KEY
@@ -139,13 +145,18 @@ export function SlideViewerLayer({
       : isLeaving
         ? isTransitionRunning ? CIRCLE_IN_END_CLIP_PATH : CIRCLE_IN_START_CLIP_PATH
         : undefined
-    : isLineReveal
-      ? isLeaving
-        ? lineRevealClipPath
+    : isCircleOut
+      // CircleOut 从中心展开新页；放在上层裁切，旧页保持完整作为背景。
+      ? isEntering
+        ? isTransitionRunning ? CIRCLE_IN_START_CLIP_PATH : CIRCLE_IN_END_CLIP_PATH
         : undefined
-      : undefined
+      : isLineReveal
+        ? isLeaving
+          ? lineRevealClipPath
+          : undefined
+        : undefined
   const layerTransition = isAnimating && isTransitionRunning
-    ? isCircleIn
+    ? isCircleIn || isCircleOut
       ? `clip-path ${transitionState?.durationMs || 0}ms ease`
       : isLineReveal
         ? 'none'
@@ -206,6 +217,7 @@ export function SlideViewerLayer({
           elementDisplayStyles={!isEditMode && isCurrent ? elementDisplayStyles : undefined}
           elementRenderStates={!isEditMode && isCurrent ? elementRenderStates : undefined}
           onElementClick={isCurrent ? onElementClick : undefined}
+          onElementHyperlink={isCurrent && !isEditMode ? onElementHyperlink : undefined}
           onEditElementDrag={isCurrent && isEditMode ? onEditElementDrag : undefined}
           onEditElementResize={isCurrent && isEditMode ? onEditElementResize : undefined}
           onEditTextUpdate={isCurrent && isEditMode ? onEditTextUpdate : undefined}

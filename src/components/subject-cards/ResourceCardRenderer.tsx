@@ -11,6 +11,44 @@ export function ResourceCardRenderer({ element, scale, resourceMap, active }: {
   const handleOpen = () => { if (active && url) window.open(url, '_blank', 'noopener,noreferrer') }
   const physical = element.kind === 'PhysicalGraph'
   const ai = element.kind === 'AIToolCard'
+  const aiTool = element.kind === 'AITool'
+  const document = element.kind === 'OnlineDocument'
+  if (document) {
+    return <SubjectCardFrame element={element} scale={scale} active={active} label={element.title || '在线文档'}
+      designWidth={element.width} designHeight={element.height}
+      style={{ borderRadius: 8, boxShadow: '0 1px 4px #0000001f' }}>
+      <div style={{ width: '100%', height: '100%', boxSizing: 'border-box', display: 'flex',
+        alignItems: 'center', gap: 12, padding: '0 16px', overflow: 'hidden' }}>
+        <svg aria-hidden='true' viewBox='0 0 24 24' width='28' height='28' style={{ flexShrink: 0 }}>
+          <path fill='#4A90E2' d='M6 2h8l4 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z' />
+          <path fill='#fff' d='M14 2v4h4zM8 11h8v1.6H8zm0 3.2h8v1.6H8zm0 3.2h5v1.6H8z' />
+        </svg>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div title={element.title} style={{ fontSize: 16, fontWeight: 600, color: '#2b2f36',
+            whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {element.title || '在线文档'}
+          </div>
+          {element.subtitle && <div style={{ marginTop: 2, fontSize: 12, color: '#8a8f99' }}>
+            {element.subtitle.replace(/^\./, '').toUpperCase()} 文档
+          </div>}
+        </div>
+      </div>
+    </SubjectCardFrame>
+  }
+  if (aiTool) {
+    return <SubjectCardFrame element={element} scale={scale} active={active} label={element.title || 'AI 工具'}
+      designWidth={element.width} designHeight={element.height}
+      style={{ background: 'transparent', boxShadow: 'none' }}>
+      <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column',
+        alignItems: 'center', justifyContent: 'center', gap: 20 }}>
+        <div style={{ fontSize: 32, fontWeight: 700, color: '#2b2f36' }}>{element.title || 'AI 工具'}</div>
+        <button type='button' disabled={!active || !url} onClick={handleOpen}
+          style={{ ...styles.accent, width: 240, height: 64, fontSize: 22 }}>
+          {element.buttonContent}
+        </button>
+      </div>
+    </SubjectCardFrame>
+  }
   return <SubjectCardFrame element={element} scale={scale} active={active} label={element.title || '物理图'}
     designWidth={physical ? element.width : element.layoutWidth} designHeight={physical ? element.height : element.layoutHeight}
     style={physical ? { background: 'transparent', boxShadow: 'none' } : ai ? { borderRadius: 16, boxShadow: 'none' } : undefined}>

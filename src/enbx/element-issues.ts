@@ -17,11 +17,20 @@ export function previewValue(node: Element): string {
   return text.length <= 80 ? text : `${text.slice(0, 80)}...`
 }
 
+/** 默认值/纯元数据不参与渲染，不把每个元素都刷成兼容性问题。 */
+function ignorableParameter(child: Element) {
+  if (['IsLocked', 'CanClone', 'SaveInfoMetadata', 'ShowRotateOrigin'].includes(child.tagName)) return true
+  const value = child.textContent?.trim().toLowerCase()
+  if (child.tagName === 'HasMask' && value === 'false') return true
+  if (child.tagName === 'RotateOrigin' && value === '0.5,0.5') return true
+  return false
+}
+
 export function collectUnknownParameters(node: Element, elementType: string, slideId: string,
   elementId: string, issues: SlideIssue[]) {
   const knownParams = KNOWN_PARAMETERS[elementType]
   Array.from(node.children).forEach(child => {
-    if (knownParams.has(child.tagName) || child.tagName === 'IsLocked' || child.tagName === 'CanClone') return
+    if (knownParams.has(child.tagName) || ignorableParameter(child)) return
     issues.push({ kind: 'unknown-parameter', slideId, elementType, elementId,
       name: child.tagName, value: previewValue(child) })
   })

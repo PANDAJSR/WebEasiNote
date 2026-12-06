@@ -26,6 +26,8 @@ export const SLIDE_TO_RIGHT_TRANSITION_KEY = 'SlideToRight'
 export const SLIDE_TO_TOP_TRANSITION_KEY = 'SlideToTop'
 export const SLIDE_TO_BOTTOM_TRANSITION_KEY = 'SlideToBottom'
 export const CIRCLE_IN_TRANSITION_KEY = 'CircleIn'
+/** 官方 `EasiNoteTransitionFactory` 把 CircleReveal 的两种方向映射为 CircleOut/CircleIn。 */
+export const CIRCLE_OUT_TRANSITION_KEY = 'CircleOut'
 export const LINE_REVEAL_TRANSITION_KEY = 'LineReveal'
 export const DEFAULT_FADE_DURATION_MS = 300
 export const MAX_FADE_DURATION_MS = 8000
@@ -176,6 +178,14 @@ export function isDirectionalSlideTransition(transitionKey: string): boolean {
 
 export function isCircleInTransition(transitionKey: string): boolean {
   return normalizeTransitionKey(transitionKey) === CIRCLE_IN_TRANSITION_KEY
+}
+
+export function isCircleOutTransition(transitionKey: string): boolean {
+  return normalizeTransitionKey(transitionKey) === CIRCLE_OUT_TRANSITION_KEY
+}
+
+export function isCircleRevealTransition(transitionKey: string): boolean {
+  return isCircleInTransition(transitionKey) || isCircleOutTransition(transitionKey)
 }
 
 export function isLineRevealTransition(transitionKey: string): boolean {
