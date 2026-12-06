@@ -25,6 +25,10 @@ export function MatchingActivity({ definition, elements, resourceMap, active, wi
   const [preview, setPreview] = useState<{ id: string; point: Point } | null>(null)
   const [targets, setTargets] = useState<Record<string, Point>>({})
   const [hovered, setHovered] = useState<string | null>(null)
+  // 官方只在全部空位填满后才挂载 CheckAnswerControl；成功后按钮播放 0.35s 缩放淡出再移除。
+  const [pressing, setPressing] = useState(false)
+  const [tipReady, setTipReady] = useState(false)
+  const timers = useRef<number[]>([])
   const root = useRef<HTMLDivElement>(null)
   const slots = useRef(new Map<string, HTMLButtonElement>())
   const gesture = useRef<Gesture | null>(null)
@@ -34,6 +38,12 @@ export function MatchingActivity({ definition, elements, resourceMap, active, wi
   // 官方活动控件按 1920×1080 设计坐标，换算到幻灯片坐标后随画布缩放。
   const unit = width / 1920
   const update = () => refresh(value => value + 1)
+  const clearTimers = () => {
+    timers.current.forEach(id => window.clearTimeout(id))
+    timers.current = []
+  }
+  useEffect(() => () => clearTimers(), [])
+  const allFilled = config.targets.length > 0 && config.targets.every(target => session.placements[target.id])
   const members = elements.filter((element): element is ActivityElement => element.type === 'activity'
     && element.activityId === definition.id)
   const byId = new Map(members.map(element => [element.id, element]))
@@ -88,7 +98,47 @@ export function MatchingActivity({ definition, elements, resourceMap, active, wi
     session.placements = placeMatchingMaterial(config, session.placements, id, targetId)
     session.checked = null
     session.selectedId = null
+    setPressing(false)
+    setTipReady(false)
+    clearTimers()
     if (targetId) playActivityAudio(definition, 'DragIn')
+    update()
+  }
+  const runCheck = () => {
+    cancel()
+    clearTimers()
+    const checked = checkMatchingAnswers(config, session.placements, plainText)
+    session.checked = checked
+    session.selectedId = null
+    if (config.kind === 'TextMatch') playActivityAudio(definition, 'CheckAnswer')
+    if (checked.complete) {
+      // 官方先播放 CheckAnswerAnimation，0.35s 结束后再开始 TrueTipAnimation。
+      playActivityAudio(definition, 'AllTrue')
+      setPressing(true)
+      setTipReady(false)
+      timers.current.push(window.setTimeout(() => { setPressing(false); setTipReady(true) }, 350))
+    } else {
+      setPressing(false)
+      setTipReady(false)
+      if (config.kind === 'TextMatch') {
+        // 官方 TextMatch 不显示逐空位提示，错误素材动画退回原位置并播放 moveback。
+        for (const id of checked.wrongTargetIds) {
+          const materialId = session.placements[id]
+          if (materialId) delete session.positions[materialId]
+        }
+        session.placements = clearWrongMatchingPlacements(config, session.placements, checked)
+        playActivityAudio(definition, 'CheckAnswer_Wrong')
+      } else {
+        // 官方 GapFilling 按热点顺序每 0.3s 弹出一个 √/×，并逐个播放对错音效。
+        const tips = config.targets.map((target, index) => ({ index,
+          correct: checked.correctTargetIds.includes(target.id),
+          wrong: checked.wrongTargetIds.includes(target.id) })).filter(tip => tip.correct || tip.wrong)
+        tips.forEach((tip, order) => {
+          timers.current.push(window.setTimeout(() => playActivityAudio(definition,
+            tip.correct ? 'CheckAnswer_True' : 'CheckAnswer_Wrong'), order * 300))
+        })
+      }
+    }
     update()
   }
   const materialPoint = (element: ActivityElement) => {
@@ -135,14 +185,12 @@ export function MatchingActivity({ definition, elements, resourceMap, active, wi
     const answers = config.targets.find(target => target.id === id)!.answerIds.map(answer => byId.get(answer))
     const slotWidth = Math.max(80, ...answers.map(answer => answer?.width || 0))
     const slotHeight = Math.max(40, ...answers.map(answer => answer?.height || 0))
-    const correct = session.checked?.correctTargetIds.includes(id)
-    const wrong = session.checked?.wrongTargetIds.includes(id) || session.checked?.emptyTargetIds.includes(id)
     return <button key={id} ref={node => { if (node) slots.current.set(id, node); else slots.current.delete(id) }}
       type='button' data-matching-target={id} aria-label={`空位 ${index + 1}`} disabled={!active}
       style={{ ...styles.target, width: config.kind === 'TextMatch' ? 463 : Math.max(slotWidth, material?.width || 0),
         height: config.kind === 'TextMatch' ? 101 : Math.max(slotHeight, material?.height || 0),
         background: hovered === id ? '#60a5fa4d' : config.kind === 'TextMatch' ? 'transparent' : undefined,
-        borderColor: config.kind === 'TextMatch' ? 'transparent' : correct ? '#16a34a' : wrong ? '#dc2626' : undefined }}
+        borderColor: config.kind === 'TextMatch' ? 'transparent' : undefined }}
       onClick={() => {
         if (session.selectedId) place(session.selectedId, id)
         else if (material) place(material.id, null)
@@ -171,6 +219,12 @@ export function MatchingActivity({ definition, elements, resourceMap, active, wi
       @keyframes matching-true-fly {
         0%, 47.8% { transform: translate(0, 0); }
         73.9%, 100% { transform: translate(var(--matching-fly-x), var(--matching-fly-y)); }
+      }
+      /* 官方 CheckAnswerAnimation：0.1s 缩到 0.96、淡到 0.6，再 0.25s 放大到 1.2 并淡出。 */
+      @keyframes matching-check-press {
+        0% { transform: translateX(-50%) scale(1); opacity: 1; }
+        28.57% { transform: translateX(-50%) scale(0.96); opacity: 0.6; }
+        100% { transform: translateX(-50%) scale(1.2); opacity: 0; }
       }
     `}</style>
     {config.kind === 'TextMatch' ? config.targets.map((target, index) => {
@@ -234,7 +288,7 @@ export function MatchingActivity({ definition, elements, resourceMap, active, wi
           resourceMap={resourceMap} slideIndex={0} currentIndex={0} isEditMode={false} />
       </div>
     })}
-    {session.checked && config.targets.map((target, index) => {
+    {session.checked && !session.checked.complete && config.kind === 'GapFilling' && config.targets.map((target, index) => {
       const point = targets[target.id]
       if (!point) return null
       const correct = session.checked!.correctTargetIds.includes(target.id)
@@ -242,9 +296,9 @@ export function MatchingActivity({ definition, elements, resourceMap, active, wi
       const material = byId.get(session.placements[target.id]) || (config.kind === 'TextMatch' ? byId.get(target.answerIds[0]) : undefined)
       return <MatchingResult key={target.id} id={target.id} index={index} correct={correct} empty={empty}
         x={point.x + Math.max(0, (material?.width || 0) - 50)} y={point.y + (material?.height || 0) - 22}
-        delay={config.kind === 'GapFilling' ? index * 300 : 0} />
+        delay={index * 300} />
     })}
-    {session.checked?.complete && (() => {
+    {session.checked?.complete && tipReady && (() => {
       const size = 284 * unit
       // TextMatch 官方从 x=300 处垂直居中弹出；GapFilling 在页面居中弹出。
       const left = config.kind === 'TextMatch' ? 300 * unit : (width - size) / 2
@@ -277,31 +331,23 @@ export function MatchingActivity({ definition, elements, resourceMap, active, wi
         clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>{!active ? '活动已暂停'
         : session.checked?.complete ? '活动完成！'
         : session.checked ? `正确 ${session.checked.correctTargetIds.length} / ${config.targets.length}` : '拖动素材到空位'}</span>
-      {/* 官方 `CheckAnswerControl` 为整页透明浮层，按钮在顶部居中；播放器额外支持未全填时提前检查。 */}
-      <button type='button' data-matching-check disabled={!active} onClick={event => {
-        event.stopPropagation()
-        cancel()
-        if (config.kind === 'TextMatch') playActivityAudio(definition, 'CheckAnswer')
-        session.checked = checkMatchingAnswers(config, session.placements, plainText)
-        const checked = session.checked
-        if (checked.complete) {
-          if (config.kind === 'GapFilling') playActivityAudio(definition, 'CheckAnswer_True')
-          playActivityAudio(definition, 'AllTrue')
-        } else if (checked.wrongTargetIds.length || checked.emptyTargetIds.length) {
-          playActivityAudio(definition, 'CheckAnswer_Wrong')
-        }
-        if (config.kind === 'TextMatch') for (const id of checked.wrongTargetIds) delete session.positions[session.placements[id]]
-        session.placements = clearWrongMatchingPlacements(config, session.placements, checked)
-        session.selectedId = null; update()
-      }} style={{ position: 'absolute', left: '50%', top: 0, transform: 'translateX(-50%)',
+      {/* 官方 `Completed()` 仅在全部热点填满后挂载 `CheckAnswerControl`；检查后立即移除。 */}
+      {(pressing || (allFilled && !session.checked)) && <button type='button' data-matching-check
+        disabled={!active} onClick={event => {
+          event.stopPropagation()
+          runCheck()
+        }} style={{ position: 'absolute', left: '50%', top: 0,
+        transform: 'translateX(-50%)', transformOrigin: '50% 50%',
         width: 194 * unit, height: 74 * unit, border: 0, padding: 0,
         cursor: active ? 'pointer' : 'default', pointerEvents: 'auto', color: '#ffffff',
         fontSize: 24 * unit, lineHeight: 1,
-        background: `url(${generalAsset('checkanswerbackground.png')}) center / 100% 100% no-repeat` }}>检查答案</button>
+        animation: pressing ? 'matching-check-press 0.35s linear both' : undefined,
+        background: `url(${generalAsset('checkanswerbackground.png')}) center / 100% 100% no-repeat` }}>检查答案</button>}
       {/* 官方 `ActivityResetControl`：79×82 mini reset 贴右边缘垂直居中，右边距 60 设计像素。 */}
       <button type='button' disabled={!active} aria-label='重新开始' title='重新开始' onClick={event => {
         event.stopPropagation()
-        cancel(); playActivityAudio(definition, 'Reset')
+        cancel(); clearTimers(); setPressing(false); setTipReady(false)
+        playActivityAudio(definition, 'Reset')
         session.placements = {}; session.positions = {}; session.selectedId = null; session.checked = null; update()
       }} style={{ position: 'absolute', right: 60 * unit, top: '50%', transform: 'translateY(-50%)',
         border: 0, padding: 0, background: 'transparent', lineHeight: 0,

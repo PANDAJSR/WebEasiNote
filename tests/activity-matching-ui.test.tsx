@@ -40,16 +40,22 @@ for (const [key, config] of [['TextMatch', pairConfig], ['GapFilling', gapConfig
     await render()
     assert.ok(host.querySelector('[data-activity-canvas]'))
     assert.equal(host.querySelector('[data-element-id="m"]'), null)
-    await clickText('检查答案')
-    assert.equal(host.querySelector('[data-matching-result]')?.getAttribute('aria-label'), '空位 1：未填')
+    // 官方 `Completed()` 仅在全部空位填满后挂载检查按钮。
+    assert.equal(host.querySelector('[data-matching-check]'), null)
     await click('[data-matching-material="d"]')
     await click('[data-matching-target]')
     assert.ok(host.querySelector('[data-matching-material="d"]'))
     assert.ok(!host.textContent?.includes('正确 0'))
     await clickText('检查答案')
     assert.ok(host.textContent?.includes('正确 0 / 1'))
-    if (key === 'TextMatch') assert.ok(host.querySelector('[data-matching-material="d"]'))
-    else assert.ok(host.querySelector('[data-matching-material="d"]'))
+    if (key === 'TextMatch') {
+      // 配对不显示逐空位提示，只播放错误素材退回动画；错误素材离开空位。
+      assert.equal(host.querySelector('[data-matching-result]'), null)
+      assert.deepEqual(matchingSession(slide.activities![0]).placements, {})
+    } else {
+      assert.equal(host.querySelector('[data-matching-result]')?.getAttribute('aria-label'), '空位 1：错误')
+      assert.deepEqual(matchingSession(slide.activities![0]).placements, { 'c:gap:0': 'd' })
+    }
     await click('[data-matching-material="m"]')
     await click('[data-matching-target]')
     await clickText('检查答案')
@@ -110,7 +116,9 @@ test('画布素材在半倍缩放下拖放、取消、自由摆放及重新抓�
   const session = matchingSession(slide.activities![0])
   assert.deepEqual(session.placements, { 'c:gap:0': 'd' })
   assert.equal(session.selectedId, null)
-  const check = Array.from(host.querySelectorAll('button')).find(button => button.textContent === '检查答案')!
+  const checkButton = () => Array.from(host.querySelectorAll('button')).find(button => button.textContent === '检查答案')
+  let check = checkButton()!
+  assert.ok(check, '填满空位后出现检查按钮')
   await act(async () => check.click())
   assert.deepEqual(session.placements, { 'c:gap:0': 'd' })
   assert.equal(host.querySelector('[data-matching-result]')?.getAttribute('aria-label'), '空位 1：错误')
@@ -118,8 +126,11 @@ test('画布素材在半倍缩放下拖放、取消、自由摆放及重新抓�
   await pointer('m', 'pointerup', 120, 60)
   await act(async () => material('m').click())
   assert.deepEqual(session.placements, { 'c:gap:0': 'm' })
+  check = checkButton()!
+  assert.ok(check, '修改摆放后检查按钮重新出现')
   await act(async () => check.click())
-  assert.equal(host.querySelector('[data-matching-result]')?.getAttribute('aria-label'), '空位 1：正确')
+  // 官方全部正确时不显示逐空位提示，只弹 TrueTip。
+  assert.equal(host.querySelector('[data-matching-result]'), null)
   await pointer('m', 'pointerdown', 120, 60)
   await pointer('m', 'pointerup', 300, 200)
   assert.deepEqual(session.placements, {})
@@ -172,7 +183,10 @@ test('配对读取主题热点偏移并右对齐，吸附动画和判题动画�
     assert.ok(recorded.some(entry => entry.duration === 200))
     const check = Array.from(host.querySelectorAll('button')).find(button => button.textContent === '检查答案')!
     await act(async () => check.click())
-    assert.ok(recorded.some(entry => entry.duration === 300))
+    assert.ok(host.textContent?.includes('活动完成'))
+    // 官方先播放 CheckAnswerAnimation 0.35s，完成后再弹 TrueTip。
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 400)) })
+    assert.ok(host.querySelector('[data-matching-truetip]'))
     await act(async () => root.unmount())
     assert.ok(recorded.every(entry => entry.cancelled))
   } finally {
