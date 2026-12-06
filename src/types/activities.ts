@@ -41,6 +41,33 @@ export interface ChoiceAssets {
   endingBackground?: string
 }
 
+/** Judge 官方 `JudgeRoleSaveInfo`：角色头像、跑动/胜利/失败/攻击/受击帧。 */
+export interface JudgeRoleAssets {
+  name?: string
+  /** 活动素材原图（大图，编辑态预览与开始页使用）。 */
+  portrait?: string
+  /** 结算与头像 152×152。 */
+  head?: string
+  run: string[]
+  win: string[]
+  lost: string[]
+  attack: string[]
+  /** `BeAttackedResources`：冻结 / 雷击 / 压扁。 */
+  freeze?: string
+  thunder: string[]
+  press?: string
+}
+
+/** Judge 官方 `JudgeResourcesExtension` 与 `Resources` 中的背景、赛道、面板与角色。 */
+export interface JudgeAssets {
+  background?: string
+  /** `RunWayResources`：起点 / 普通 / 终点三张 920×360 跑道。 */
+  runway: string[]
+  /** `TopicBoardResources`：答题面板上 / 中 / 下背景。 */
+  topicBoards: string[]
+  roles: JudgeRoleAssets[]
+}
+
 /** 保存定义保持只读；答题位置和已完成素材由放映会话单独管理。 */
 export interface ActivityDefinition {
   id: string
@@ -53,6 +80,7 @@ export interface ActivityDefinition {
   judge?: JudgeConfig
   choice?: ChoiceConfig
   choiceAssets?: ChoiceAssets
+  judgeAssets?: JudgeAssets
   competition?: CompetitionConfig
   hotspotOffsets?: Record<string, number>
   playable: boolean

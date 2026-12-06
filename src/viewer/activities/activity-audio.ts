@@ -9,6 +9,9 @@ export type ActivityAudioEvent = 'Reset' | 'DragIn' | 'DragLeave' | 'AllTrue' | 
   | 'AnswerButtonClick' | 'ScorePlus' | 'FinishCheer' | 'ActivityFinish'
   | 'QuestionCountingDown' | 'QuestionCountDownEnd' | 'BackgroundMusic' | 'AuditoriumBackground'
   | 'TimerEnding' | 'Victory' | 'GameBack'
+  | 'Fireworks' | 'MagicQuestionShow' | 'PlayerSpeedLine' | 'Amazing' | 'WinnerAttack' | 'LoserComeBack'
+  | 'LightingAttack' | 'LightingHit' | 'FrozenAttack' | 'FrozenHit' | 'HammerAttack' | 'HammerHit'
+  | 'ComeOnFight'
 
 const sounds: Record<string, Partial<Record<ActivityAudioEvent, string>>> = {
   Classify: {
@@ -45,7 +48,13 @@ const sounds: Record<string, Partial<Record<ActivityAudioEvent, string>>> = {
     BackgroundMusic: 'Judge/BackgroundMusic.mp3', ReadyGo: 'Judge/ReadyGo.mp3',
     AuditoriumBackground: 'Judge/AuditoriumBackground.mp3', ActivityFinish: 'Judge/ActivityFinish.mp3',
     AnswerButtonClick: 'Judge/AnswerButtonClick.mp3', QuestionCountingDown: 'Judge/QuestionCountingDown.mp3',
-    QuestionCountDownEnd: 'Judge/QuestionCountDownEnd.mp3'
+    QuestionCountDownEnd: 'Judge/QuestionCountDownEnd.mp3', Fireworks: 'Judge/Fireworks.mp3',
+    MagicQuestionShow: 'Judge/MagicQuestionShow.mp3', PlayerSpeedLine: 'Judge/PlayerSpeedLine.mp3',
+    Amazing: 'Judge/Amazing.mp3', WinnerAttack: 'Judge/WinnerAttack.mp3',
+    LoserComeBack: 'Judge/LoserComeBack.mp3', LightingAttack: 'Judge/LightingAttack.mp3',
+    LightingHit: 'Judge/LightingHit.mp3', FrozenAttack: 'Judge/FrozenAttack.mp3',
+    FrozenHit: 'Judge/FrozenHit.mp3', HammerAttack: 'Judge/HammerAttack.mp3',
+    HammerHit: 'Judge/HammerHit.mp3', ComeOnFight: 'Judge/ComeOnFight.mp3'
   }
 }
 

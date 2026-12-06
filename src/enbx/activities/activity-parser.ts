@@ -28,6 +28,7 @@ export function parseActivities(slide: Element, elements: SlideElement[], slideI
     let judge: ActivityDefinition['judge']
     let choice: ActivityDefinition['choice']
     let choiceAssets: ActivityDefinition['choiceAssets']
+    let judgeAssets: ActivityDefinition['judgeAssets']
     let competition: ActivityDefinition['competition']
     let mode = 'Classical'
     try {
@@ -64,12 +65,13 @@ export function parseActivities(slide: Element, elements: SlideElement[], slideI
         choice = parsed.choice
         diagnostics.push(...parsed.diagnostics)
         if (key === 'Choice') choiceAssets = parseChoiceAssets(setting)
+        if (key === 'Judge') judgeAssets = parseJudgeAssets(setting, elements)
       } else diagnostics.push(`玩法 ${key || '未知'} 暂仅静态展示`)
     } catch {
       diagnostics.push('活动配置缺失或格式尚未支持')
     }
     if (!id || nodes.some(other => other !== node && text(other, 'Id') === id)) diagnostics.push('活动 ID 缺失或重复')
-    return { id, key, mode, categories, matching, questions, judge, choice, choiceAssets, competition, hotspotOffsets, diagnostics, playable: !diagnostics.length,
+    return { id, key, mode, categories, matching, questions, judge, choice, choiceAssets, judgeAssets, competition, hotspotOffsets, diagnostics, playable: !diagnostics.length,
       isPlayAudio: text(node, 'IsPlayAudio')?.toLowerCase() === 'true', rawXml: new XMLSerializer().serializeToString(node) }
   })
   for (const definition of definitions) {
@@ -92,6 +94,62 @@ function resourceSource(node: Element | null | undefined) {
 
 function resourceSources(list: Element | null | undefined) {
   return Array.from(list?.children || []).map(resourceSource).filter((source): source is string => !!source)
+}
+
+function elementText(element: SlideElement | undefined) {
+  if (!element || element.type !== 'activity' || !element.text) return undefined
+  const value = element.text.textLines.flatMap(line => line.textRuns.map(run => run.text)).join('')
+  return value.trim() || undefined
+}
+
+function attackedSources(role: Element) {
+  const result = { freeze: [] as string[], thunder: [] as string[], press: [] as string[] }
+  for (const node of Array.from(child(role, 'BeAttackedResources')?.children || [])) {
+    const source = resourceSource(node)
+    if (!source) continue
+    const type = text(node, 'Type')
+    if (type === 'Freeze') result.freeze.push(source)
+    else if (type === 'Thunder') result.thunder.push(source)
+    else if (type === 'Press') result.press.push(source)
+  }
+  return result
+}
+
+/** `JudgeResourcesExtension` + `Resources`：官方 HUD 的跑道、答题面板与角色素材。 */
+function parseJudgeAssets(setting: Element, elements: SlideElement[]): ActivityDefinition['judgeAssets'] {
+  const resources = child(setting, 'Resources')
+  let background: string | undefined
+  const roles: NonNullable<ActivityDefinition['judgeAssets']>['roles'] = []
+  for (const resource of Array.from(resources?.children || [])) {
+    const type = text(resource, 'Type')
+    if (type === 'Background') {
+      background = resourceSource(resource)
+      continue
+    }
+    if (type !== 'Material') continue
+    const role = child(resource, 'JudgeRole')
+    if (!role) continue
+    const id = text(resource, 'Id')
+    const element = elements.find(item => item.type === 'activity' && item.resourceId === id)
+    const attacked = attackedSources(role)
+    roles.push({
+      name: elementText(element) || text(role, 'Name') || undefined,
+      portrait: resourceSource(resource),
+      head: resourceSource(child(role, 'HeadImage')),
+      run: resourceSources(child(role, 'RunResources')),
+      win: resourceSources(child(role, 'WinResources')),
+      lost: resourceSources(child(role, 'LostResources')),
+      attack: resourceSources(child(role, 'AttackResources')),
+      freeze: attacked.freeze[0],
+      thunder: attacked.thunder,
+      press: attacked.press[0]
+    })
+  }
+  const extension = child(setting, 'JudgeResourcesExtension')
+  const runway = extension ? resourceSources(child(extension, 'RunWayResources')) : []
+  const topicBoards = extension ? resourceSources(child(extension, 'TopicBoardResources')) : []
+  if (!background && !roles.length && !runway.length && !topicBoards.length) return undefined
+  return { background, runway, topicBoards, roles }
 }
 
 /** `ChoiceResourcesExtension` 的头像与开始/结束背景由播放控件按索引引用。 */

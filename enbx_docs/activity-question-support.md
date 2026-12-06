@@ -66,8 +66,11 @@
 ## 判断对错运行规则
 
 
-对照同一 DLL 的 `JudgeGameController`、`JudgeAnswerPanel`、`JudgeHudControl`、`JudgeProgressControl`
-反编译 C# 和 BAML→XAML，以下为静态证据；尚未执行官方窗口或取得真实 Judge 课件样本。
+对照 `5.2.4.11451` 的 `JudgeGameController`、`JudgeAnswerPanel`、`JudgeHudControl`、
+`JudgeProgressControl`、`JudgeRunwayControl`、`JudgeActivityStartControl`、
+`JudgeReadyGoTimeoutControl`、`JudgeActivityFinishControl` 反编译 C# 与 BAML→XAML，并用真实
+B06「课堂活动基准」第 3 页（`Slide_2`，活动 `54CB4A17088244E29DDC6225AF1EC352`，6 题、7000ms）
+核对资源与几何。
 
 - `JudgeConfig.Theme` 是题目标题；`Interval` 为每题毫秒数，正数时启用，保存值无效时关闭交互。
   缺失时使用 7000ms；该值来自 `ActivityGeneratedEntityHelper` 的判断活动生成默认值。
@@ -85,9 +88,39 @@
 - 游戏、题序、当前选择、分数、超时次数与倒计时保存在 WeakMap；暂停、失焦、隐藏、离页或播放选择模式
   冻结时间，重新挂载后可继续，重置回到开始页并重新洗牌。
 
-网页采用左右答题板、中央赛道的几何重绘，得分后角色位置以 700ms 过渡移动。开始倒数为 3 秒，
-反馈固定 2 秒；这些是网页时间线，尚未复刻官方每题提示、超越/魔法攻击/冻结/冲线的完整动画。
-判断活动的官方皮肤贴图、角色资源和精确排版仍未完全移植，不能宣称视觉一致。
+放映态按官方 HUD 实现，不再绘制旧的简化面板：
+
+- HUD 1920×1080，列宽 500/10/30/840/30/10/500；中央 920 宽赛道，左右各 540 宽答题板。
+  原始 `ActivityItem` 在放映时隐藏。
+- `JudgeAnswerPanel` 行高 212/*/400，使用 `TopicBoardResources` 的上/中/下三张背景；
+  顶部白色圆 110×110（margin top 26），计时数字 64px Bold `#EDAE36`；题文 460 宽、48px Bold
+  白色；答对/答错按钮 182×182、水平边距 42、底部边距 120；结果边框
+  `judgerightborder.png`/`judgewrongborder.png` 为 540×1080 黄/红闪烁。
+- `JudgeProgressControl`：`judgeprogressbackground.png` 286×76、48px Bold 白色 `1 / N`、
+  暂停按钮 60×64；每题开头 456×166 `progresscontrol/background.png` + 72px Bold `#FFCE38`
+  题号提示，末题改用 `magictip.png`。
+- `JudgePlayerControl`：角色 200×240，垂直位置由得分 `-min(380, score*40)` 控制；跑动/胜利/
+  失败/攻击帧循环（120ms，攻击 220ms），受击冻结/雷击/压扁循环；选择状态
+  `choosecorrect*`/`choosewrong*` 166×90，结算状态 `answercorrect*`/`answerwrong*`/`timeout*`
+  118×106。
+- `RunWayResources` 为起点/普通/终点三张 920×360 跑道，网页以 4 秒一轮的连续滚动近似
+  `GridRunway` 6×360 的循环。
+- 开始页 50% 黑遮罩 + 788×488 `playbackground.png` 卡片，主题 64px Bold `#8C5233`、每题时间
+  36px；Ready-Go 使用 840×246 的 3/2/1 缩放、G/O 合拢与爆炸帧；结束页为
+  `finishcontrolbackground.jpg` + 40% 黑遮罩、552×816 排行卡、胜者 `winspecialeffects.png`
+  + `winhead.png`、平局 `tiehead.png`，底部查看答案/重置按钮 130×130。
+- 观看答案页使用 `finishcontrol/answerpanelbackground.png` 1344×978 面板、1278×640 题目列表、
+  “题目 / 玩家作答”页签和右侧返回/重置 120×120；玩家作答行按官方 280 列展示两张 98px 头像。
+- 角色素材解析自 `JudgeRoleSaveInfo`（head/run/win/lost/attack/BeAttacked）与
+  `JudgeResourcesExtension`（RunWay/TopicBoard）；角色名取 `ActivityItem` 富文本。资源 ID 经
+  课件 `Reference.xml` 映射，不外部下载。
+- 音效使用官方 `JudgeActivityAudioKeys`：`BackgroundMusic`、`ReadyGo`、`ComeOnFight`、
+  `QuestionCountingDown`、`QuestionCountDownEnd`、`AnswerButtonClick`、`WinnerAttack`、
+  `LoserComeBack`、`LightingAttack/Hit`、`FrozenAttack/Hit`、`HammerAttack/Hit`、`Amazing`、
+  `MagicQuestionShow`、`Fireworks`、`ActivityFinish`。所有音效仍受 `IsPlayAudio` 开关控制。
+
+网页保留了现有状态机时间线（Ready-Go 3000ms、答题 `Interval`、反馈 2000ms），题号提示作为
+覆盖层展示，尚未按官方把计时器延后 2 秒启动；冲线、攻击与受击的逐帧位移仍是近似。
 自动测试覆盖 XML 嵌入题目、False/缺失答案、计时校验、双人题序、可改选、超时、末题双倍、单题得分、
 暂停、画布挂载、选择模式、离页恢复、结果和重置。选择题另有状态机与 UI 测试，覆盖 Ready-Go、
 单选即提交、多选提交、双方答错、超时、最后一题结束、暂停/恢复、结束页、查看答案与重置。
