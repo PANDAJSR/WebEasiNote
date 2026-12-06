@@ -288,16 +288,19 @@ export function MatchingActivity({ definition, elements, resourceMap, active, wi
           resourceMap={resourceMap} slideIndex={0} currentIndex={0} isEditMode={false} />
       </div>
     })}
-    {session.checked && !session.checked.complete && config.kind === 'GapFilling' && config.targets.map((target, index) => {
-      const point = targets[target.id]
-      if (!point) return null
-      const correct = session.checked!.correctTargetIds.includes(target.id)
-      const empty = session.checked!.emptyTargetIds.includes(target.id)
-      const material = byId.get(session.placements[target.id]) || (config.kind === 'TextMatch' ? byId.get(target.answerIds[0]) : undefined)
-      return <MatchingResult key={target.id} id={target.id} index={index} correct={correct} empty={empty}
-        x={point.x + Math.max(0, (material?.width || 0) - 50)} y={point.y + (material?.height || 0) - 22}
-        delay={index * 300} />
-    })}
+    {session.checked && !session.checked.complete && config.kind === 'GapFilling'
+      && config.targets.map((target, index) => ({ target, index }))
+        .filter(({ target }) => session.placements[target.id]).map(({ target, index }, order) => {
+          const point = targets[target.id]
+          const material = byId.get(session.placements[target.id])
+          if (!point || !material) return null
+          const correct = session.checked!.correctTargetIds.includes(target.id)
+          const size = 72 * unit
+          return <MatchingResult key={target.id} id={target.id} index={index} correct={correct} size={size}
+            x={point.x + material.width - 10 * unit - size / 2}
+            y={point.y + material.height - 10 * unit - size / 2}
+            delay={order * 300} />
+        })}
     {session.checked?.complete && tipReady && (() => {
       const size = 284 * unit
       // TextMatch 官方从 x=300 处垂直居中弹出；GapFilling 在页面居中弹出。

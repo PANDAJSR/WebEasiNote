@@ -53,7 +53,10 @@ for (const [key, config] of [['TextMatch', pairConfig], ['GapFilling', gapConfig
       assert.equal(host.querySelector('[data-matching-result]'), null)
       assert.deepEqual(matchingSession(slide.activities![0]).placements, {})
     } else {
-      assert.equal(host.querySelector('[data-matching-result]')?.getAttribute('aria-label'), '空位 1：错误')
+      const result = host.querySelector('[data-matching-result]')
+      assert.equal(result?.getAttribute('aria-label'), '空位 1：错误')
+      // 官方 AnswerTip 是矢量对勾/叉，不是文字胶囊。
+      assert.ok(result?.querySelector('svg path'))
       assert.deepEqual(matchingSession(slide.activities![0]).placements, { 'c:gap:0': 'd' })
     }
     await click('[data-matching-material="m"]')

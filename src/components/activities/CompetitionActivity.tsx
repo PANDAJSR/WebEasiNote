@@ -364,13 +364,14 @@ function MaterialVisual({ element, text, resourceMap, maxSize = 240 }: {
 }
 
 /** 官方 `GroupCompetitionControlMultipleCombosControl`：368×56 连击条，0.2s 展开、0.3s 保持、0.2s 收起。 */
-function ComboBadge({ combo, side, k }: { combo: number; side: 0 | 1; k: number }) {
+function ComboBadge({ combo, side, k, paused }: { combo: number; side: 0 | 1; k: number; paused: boolean }) {
   const digits = String(combo).slice(-2).split('')
   const width = 368 * k
   return <div data-competition-combo={combo} style={{ position: 'absolute',
     left: side === 0 ? 50 * k : 960 - 50 * k - width, top: 100 * k, width, height: 56 * k,
     display: 'flex', alignItems: 'center', zIndex: 6, transformOrigin: 'top left',
-    animation: 'competition-combo-pop 0.7s linear both', pointerEvents: 'none' }}>
+    animation: 'competition-combo-pop 0.7s linear both', pointerEvents: 'none',
+    animationPlayState: paused ? 'paused' : 'running' }}>
     <img src={generalAsset('multiplecombos.png')} alt='' draggable={false}
       style={{ width: 256 * k, height: 56 * k, display: 'block' }} />
     <div style={{ display: 'flex', alignItems: 'center', width: 112 * k }}>
@@ -381,13 +382,14 @@ function ComboBadge({ combo, side, k }: { combo: number; side: 0 | 1; k: number 
 }
 
 /** 官方 `GroupCompetitionControlWrongRedControl`：错误时上下 288 高红条，0.2s/0.3s/0.2s 淡入淡出。 */
-function WrongRed({ side, k, stageHeight }: { side: 0 | 1; k: number; stageHeight: number }) {
+function WrongRed({ side, k, stageHeight, paused }: { side: 0 | 1; k: number; stageHeight: number; paused: boolean }) {
   const height = 288 * k
   const band: CSSProperties = { position: 'absolute', left: 0, width: 960, height,
     objectFit: 'fill', pointerEvents: 'none' }
   return <div data-competition-wrongred={side} style={{ position: 'absolute', left: side * 960, top: 0,
     width: 960, height: stageHeight, zIndex: 0, pointerEvents: 'none',
-    animation: 'competition-wrongred 0.7s linear both' }}>
+    animation: 'competition-wrongred 0.7s linear both',
+    animationPlayState: paused ? 'paused' : 'running' }}>
     <img src={competitionAsset('wrongred.png')} alt='' draggable={false}
       style={{ ...band, top: 0 }} />
     <img src={competitionAsset('wrongred.png')} alt='' draggable={false}
@@ -399,14 +401,31 @@ function WrongRed({ side, k, stageHeight }: { side: 0 | 1; k: number; stageHeigh
  * 官方 `GroupCompetitionControlMaterialControl` 的命中原生动画：答对先用 `IsCorrect0..3`
  * 爆点 0.3s，再上移 200 并淡出得分；答错红色素材抖动后落到屏幕底部，再从原位浮出扣分。
  */
-function MaterialHitEffect({ effect, element, resourceMap, stageHeight, onDone }: {
+function MaterialHitEffect({ effect, element, resourceMap, stageHeight, paused, onDone }: {
   effect: HitEffect; element?: ActivityElement; resourceMap: Record<string, string>
-  stageHeight: number; onDone: (id: number) => void
+  stageHeight: number; paused: boolean; onDone: (id: number) => void
 }) {
+  // 官方暂停会冻结命中故事板；这里同时冻结 CSS 动画与卸载计时。
+  const remaining = useRef(1600)
+  const startedAt = useRef(0)
   useEffect(() => {
-    const timer = window.setTimeout(() => onDone(effect.id), 1600)
-    return () => window.clearTimeout(timer)
-  }, [effect.id, onDone])
+    if (paused) {
+      if (startedAt.current) {
+        remaining.current = Math.max(0, remaining.current - (performance.now() - startedAt.current))
+        startedAt.current = 0
+      }
+      return
+    }
+    startedAt.current = performance.now()
+    const timer = window.setTimeout(() => onDone(effect.id), remaining.current)
+    return () => {
+      window.clearTimeout(timer)
+      if (startedAt.current) {
+        remaining.current = Math.max(0, remaining.current - (performance.now() - startedAt.current))
+        startedAt.current = 0
+      }
+    }
+  }, [paused, effect.id, onDone])
   const k = effect.size / 240
   const fall = Math.max(0, stageHeight - effect.top)
   const scoreTimer = effect.correct ? 300 : 450
@@ -419,7 +438,8 @@ function MaterialHitEffect({ effect, element, resourceMap, stageHeight, onDone }
     {scores.map(offset => <div key={offset} style={{ position: 'absolute', left: 0,
       top: effect.size / 2 + offset, width: '100%', transform: 'translateY(-50%)', opacity: 0,
       fontSize: 60 * k, fontWeight: 700, lineHeight: 1, color: scoreColor, textAlign: 'center',
-      fontFamily: COMPETITION_FONT, animation: `competition-score-rise 1s ease ${scoreTimer}ms forwards` }}>
+      fontFamily: COMPETITION_FONT, animation: `competition-score-rise 1s ease ${scoreTimer}ms forwards`,
+      animationPlayState: paused ? 'paused' : 'running' }}>
       {scoreText}
     </div>)}
   </div>
@@ -431,7 +451,8 @@ function MaterialHitEffect({ effect, element, resourceMap, stageHeight, onDone }
         {[0, 1, 2, 3].map(frame => <img key={frame} src={competitionAsset(`iscorrect${frame}.png`)}
           alt='' draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%',
             objectFit: 'contain', opacity: 0,
-            animation: `competition-burst-frame ${frame === 3 ? 120 : 60}ms steps(1,end) ${frame * 60}ms forwards` }} />)}
+            animation: `competition-burst-frame ${frame === 3 ? 120 : 60}ms steps(1,end) ${frame * 60}ms forwards`,
+            animationPlayState: paused ? 'paused' : 'running' }} />)}
       </div>
       {scoreBox}
     </>
@@ -441,7 +462,8 @@ function MaterialHitEffect({ effect, element, resourceMap, stageHeight, onDone }
     <div aria-hidden='true' style={{ position: 'absolute', left: effect.left, top: effect.top,
       width: effect.size, height: effect.size, zIndex: 7, pointerEvents: 'none', ...vars,
       filter: 'sepia(1) saturate(6) hue-rotate(-35deg) brightness(0.85)',
-      animation: 'competition-wrong-drop 450ms ease-in-out both' }}>
+      animation: 'competition-wrong-drop 450ms ease-in-out both',
+      animationPlayState: paused ? 'paused' : 'running' }}>
       <MaterialVisual element={element} text={effect.text} resourceMap={resourceMap} maxSize={effect.size} />
       {effect.double && <img src={competitionAsset('doublescore.png')} alt='双倍' draggable={false}
         style={{ position: 'absolute', right: 60 * k, top: -60 * k, width: 90 * k, height: 76 * k }} />}
@@ -540,6 +562,7 @@ export function CompetitionActivity({ definition, elements, resourceMap, active,
   const timing = competitionTiming[session.difficulty]
   const duration = (config.items.length - 1) * timing.interval + timing.drop
   const time = clock(session.players.length ? competitionDuration(session) - session.elapsed : duration)
+  const paused = session.state === 'paused'
   const elementById = new Map(elements.filter((element): element is ActivityElement =>
     element.type === 'activity').map(element => [element.id, element]))
 
@@ -572,7 +595,7 @@ export function CompetitionActivity({ definition, elements, resourceMap, active,
             active={active && session.state === 'running' && !session.countdown} onPause={pause} />}
           {effects.filter(effect => !effect.correct && Math.floor(effect.player / 2) === pair).map(effect =>
             <WrongRed key={`wr${effect.id}`} side={(effect.player % 2) as 0 | 1}
-              k={effect.size / 240} stageHeight={stageHeight} />)}
+              k={effect.size / 240} stageHeight={stageHeight} paused={paused} />)}
           {[0, 1].map(side => {
             const playerIndex = pair * 2 + side
             const player = session.players[playerIndex]
@@ -615,11 +638,11 @@ export function CompetitionActivity({ definition, elements, resourceMap, active,
           {effects.filter(effect => Math.floor(effect.player / 2) === pair).map(effect =>
             <MaterialHitEffect key={effect.id} effect={effect}
               element={elementById.get(effect.itemId)} resourceMap={resourceMap}
-              stageHeight={stageHeight} onDone={removeEffect} />)}
+              stageHeight={stageHeight} paused={paused} onDone={removeEffect} />)}
           {effects.filter(effect => effect.correct && effect.combo >= 3
             && Math.floor(effect.player / 2) === pair).map(effect =>
             <ComboBadge key={`cb${effect.id}`} combo={effect.combo}
-              side={(effect.player % 2) as 0 | 1} k={effect.size / 240} />)}
+              side={(effect.player % 2) as 0 | 1} k={effect.size / 240} paused={paused} />)}
         </div>
       })}
       {!!session.countdown && session.state === 'running'

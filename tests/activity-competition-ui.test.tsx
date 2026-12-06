@@ -53,6 +53,9 @@ test('分组竞争答对爆点、连击条与答错红条按官方控件出现',
   await act(async () => { wrong.click(); await render() })
   assert.ok(host.querySelector('[data-competition-wrongred]'))
   assert.equal(session.players[0].score, 27)
+  // 官方暂停会冻结命中/红条/连击故事板；网页对应冻结 CSS 动画。
+  await clickText('暂停')
+  assert.equal((host.querySelector('[data-competition-wrongred]') as HTMLElement).style.animationPlayState, 'paused')
   await act(async () => root.unmount())
   host.remove()
 })
