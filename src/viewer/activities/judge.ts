@@ -7,6 +7,8 @@ export interface JudgePlayer {
   right: number
   wrong: number
   timeouts: number
+  /** 官方 `JudgePlayerMovingController` 的纵向偏移：胜者向下，失败者向上。 */
+  offset: number
   result: 'correct' | 'wrong' | 'timeout' | null
 }
 export interface JudgeSession {
@@ -39,7 +41,7 @@ export function startJudge(definition: ActivityDefinition, random = Math.random)
   }
   const partitions = [order.filter((_, i) => i % 2 === 0), order.filter((_, i) => i % 2 === 1)]
   session.players = [0, 1].map(index => ({ order: [...partitions[index], ...partitions[1 - index]],
-    selected: null, score: 0, right: 0, wrong: 0, timeouts: 0, result: null }))
+    selected: null, score: 0, right: 0, wrong: 0, timeouts: 0, offset: 0, result: null }))
   session.state = 'running'
 }
 export function selectJudge(definition: ActivityDefinition, playerIndex: number, answer: boolean) {
@@ -72,8 +74,18 @@ export function advanceJudge(definition: ActivityDefinition, milliseconds: numbe
       for (const player of session.players) {
         const answer = questions[player.order[session.index]].options.find(option => option.id === 'true')!.correct
         player.result = player.selected === null ? 'timeout' : player.selected === answer ? 'correct' : 'wrong'
-        if (player.result === 'correct') { player.score += points; player.right++ }
-        else { player.wrong++; if (player.result === 'timeout') player.timeouts++ }
+        if (player.result === 'correct') {
+          player.score += points
+          player.right++
+          // 胜者向下移动 40×步数，超过 +300 不再移动（官方 MaxBottomOffset）。
+          const next = player.offset + 40 * points
+          if (next <= 300) player.offset = next
+        } else {
+          player.wrong++
+          if (player.result === 'timeout') player.timeouts++
+          // 失败者回退 40×步数，最低 -380（官方 MaxTopOffset）。
+          player.offset = Math.max(-380, player.offset - 40 * points)
+        }
       }
       session.phase = 'feedback'
       session.remaining = 2000

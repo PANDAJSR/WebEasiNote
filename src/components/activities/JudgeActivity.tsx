@@ -186,8 +186,7 @@ function JudgeRunner({ definition, resourceMap, session, side, index }: {
 }) {
   const role = definition.judgeAssets?.roles[side]
   const player = session.players[side]
-  const score = player?.score || 0
-  const offset = -Math.min(380, score * 40)
+  const offset = player?.offset || 0
   const magic = (definition.questions?.length || 0) > 1 && index === (definition.questions?.length || 0) - 1
   const result = player?.result
   const feedbackElapsed = session.phase === 'feedback' ? Math.max(0, 2000 - session.remaining) : 0

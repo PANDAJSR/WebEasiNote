@@ -99,8 +99,9 @@ B06「课堂活动基准」第 3 页（`Slide_2`，活动 `54CB4A17088244E29DDC6
 - `JudgeProgressControl`：`judgeprogressbackground.png` 286×76、48px Bold 白色 `1 / N`、
   暂停按钮 60×64；每题开头 456×166 `progresscontrol/background.png` + 72px Bold `#FFCE38`
   题号提示，末题改用 `magictip.png`。
-- `JudgePlayerControl`：角色 200×240，垂直位置由得分 `-min(380, score*40)` 控制；跑动/胜利/
-  失败/攻击帧循环（120ms，攻击 220ms），受击冻结/雷击/压扁循环；选择状态
+- `JudgePlayerControl`：角色 200×240，垂直位置由 `JudgePlayerMovingController` 控制：每答对
+  向下移动 40×步数（末题魔法模式为 2，超过 +300 停止），答错/超时向上回退 40×步数（最低 -380）；
+  跑动/胜利/失败/攻击帧循环（120ms，攻击 220ms），受击冻结/雷击/压扁循环；选择状态
   `choosecorrect*`/`choosewrong*` 166×90，结算状态 `answercorrect*`/`answerwrong*`/`timeout*`
   118×106。
 - `RunWayResources` 为起点/普通/终点三张 920×360 跑道，网页以 4 秒一轮的连续滚动近似
