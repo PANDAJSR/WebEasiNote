@@ -3,6 +3,7 @@ import type { PinyinCardElement, PinyinInfo } from '../../types'
 import { PronounceButton } from './PronounceButton'
 import { SubjectCardFrame } from './SubjectCardFrame'
 import { findPronounceSource } from './chinese-pronunciation'
+import { ConsecutiveAudioPlayer } from './ConsecutiveAudioPlayer'
 import { pinyinTones } from './pinyin-tones'
 import { brand, pinyinFont, subjectStyles as styles } from './styles'
 
@@ -59,6 +60,9 @@ export function PinyinCardRenderer({ element, scale, resourceMap, active }: {
   const sentence = element.pinyins.length > 1
   // 官方整句模式忽略每个 PinyinInfo 的展开状态，使用逐音节下拉菜单。
   const ratio = element.height / 170
+  const readSources = element.pinyins
+    .map(info => findPronounceSource(info.pronounceList, info.tonePinyin || info.pinyin))
+    .filter(Boolean)
   return <SubjectCardFrame element={element} scale={scale} active={active} label="拼音卡片" style={{ opacity: element.opacity }}>
     <div style={{ width: 'max-content', minWidth: element.width / ratio, height: 170, position: 'relative',
       background: '#ffffff', transform: `scale(${ratio})`, transformOrigin: 'top left', borderRadius: 2, boxShadow: '0 0 17px #00000012' }}>
@@ -71,6 +75,8 @@ export function PinyinCardRenderer({ element, scale, resourceMap, active }: {
         {element.pinyins.map((info, index) => <PinyinSyllable key={`${index}-${info.pinyin}`} info={info} sentence={sentence}
           initiallyExpanded={!sentence && element.isTonePinyinsVisible} active={active} resourceMap={resourceMap} />)}
       </div>
+      <ConsecutiveAudioPlayer sources={readSources} resourceMap={resourceMap} active={active}
+        label='连续朗读拼音' style={{ left: 0, bottom: 0 }} />
     </div>
   </SubjectCardFrame>
 }

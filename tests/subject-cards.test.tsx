@@ -123,21 +123,24 @@ test('汉字卡片连续朗读按钮按保存读音顺序播放，缺资源时�
   const root = createRoot(container)
   try {
     await act(async () => root.render(<SlideRenderer slide={slide}
-      resourceMap={{ xing: 'blob:xing', hang: 'Resources/hang.mp3' }} />))
-    const button = container.querySelector('[data-hanzi-consecutive] button') as unknown as HTMLButtonElement
+      resourceMap={{ xing: 'blob:xing', hang: 'Resources/hang.mp3', 'Resources/lv4.mp3': 'blob:lv4' }} />))
+    const hanzi = container.querySelector('[data-element-id="hanzi"]') as unknown as HTMLElement
+    const pinyin = container.querySelector('[data-element-id="pinyin"]') as unknown as HTMLElement
+    const button = hanzi.querySelector('[data-consecutive-audio] button') as unknown as HTMLButtonElement
     assert.ok(button)
     assert.equal(button.getAttribute('aria-label'), '连续朗读')
+    assert.ok(pinyin.querySelector('[data-consecutive-audio] button'))
     await act(async () => button.click())
-    const audio = container.querySelector('[data-hanzi-consecutive] audio') as unknown as HTMLAudioElement
+    const audio = hanzi.querySelector('[data-consecutive-audio] audio') as unknown as HTMLAudioElement
     assert.ok(audio?.getAttribute('src')?.endsWith('blob:xing'))
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
     assert.equal(button.getAttribute('aria-pressed'), 'false')
 
     await act(async () => root.render(<SlideRenderer slide={slide} resourceMap={{}} />))
-    assert.equal(container.querySelector('[data-hanzi-consecutive]'), null)
+    assert.equal(container.querySelector('[data-consecutive-audio]'), null)
     await act(async () => root.render(<SlideRenderer slide={slide} isEditMode
-      resourceMap={{ xing: 'blob:xing' }} />))
-    assert.equal(container.querySelector('[data-hanzi-consecutive]'), null)
+      resourceMap={{ xing: 'blob:xing', lv4: 'blob:lv4' }} />))
+    assert.equal(container.querySelector('[data-consecutive-audio]'), null)
   } finally { await act(async () => root.unmount()) }
 })
 

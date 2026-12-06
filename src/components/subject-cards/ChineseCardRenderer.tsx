@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { HanziCardElement, HanziInfo, PronounceResource } from '../../types'
-import { PronounceButton, resolvePronounceUrl } from './PronounceButton'
+import { PronounceButton } from './PronounceButton'
+import { ConsecutiveAudioPlayer } from './ConsecutiveAudioPlayer'
 import { SubjectCardFrame } from './SubjectCardFrame'
 import { HanziStrokeDisplay } from './HanziStrokeDisplay'
 import { findPronounceSource } from './chinese-pronunciation'
@@ -38,71 +39,6 @@ function HanziCharacter({ info, resources, resourceMap, active }: {
   </div>
 }
 
-/**
- * 官方 `AudioConsecutivelyPlayerControl`：卡片左下 32×32 白色圆角按钮，
- * 依次播放各汉字保存的读音；有音频时才显示，播放时切换为声波图标。
- * 资源缺失的汉字跳过，不补造网络读音。
- */
-function HanziConsecutivePlayer({ sources, resourceMap, active }: {
-  sources: string[]; resourceMap: Record<string, string>; active: boolean
-}) {
-  const audio = useRef<HTMLAudioElement>(null)
-  const request = useRef(0)
-  const [playing, setPlaying] = useState(false)
-  const [error, setError] = useState('')
-  const urls = sources.map(source => resolvePronounceUrl(source, resourceMap)).filter((url): url is string => !!url)
-  useEffect(() => () => { request.current++; audio.current?.pause() }, [])
-  useEffect(() => {
-    if (!active) { request.current++; audio.current?.pause(); setPlaying(false) }
-  }, [active])
-  // 官方静态预览/编辑态不显示左下连续朗读按钮，只在授课态加入并滑出。
-  if (!urls.length || !active) return null
-  const play = async () => {
-    const node = audio.current
-    if (!node || !active) return
-    if (playing) { request.current++; node.pause(); setPlaying(false); return }
-    const version = ++request.current
-    setError('')
-    setPlaying(true)
-    try {
-      for (const url of urls) {
-        if (version !== request.current) break
-        node.src = url
-        node.currentTime = 0
-        await node.play()
-        await new Promise<void>(resolve => {
-          const done = () => { node.removeEventListener('ended', done); node.removeEventListener('error', done); resolve() }
-          node.addEventListener('ended', done)
-          node.addEventListener('error', done)
-        })
-      }
-      if (version === request.current) setPlaying(false)
-    } catch {
-      if (version === request.current) { setPlaying(false); setError('连续朗读无法播放') }
-    }
-  }
-  return <div data-subject-control='true' data-hanzi-consecutive='true' style={{ position: 'absolute',
-    left: -40, bottom: 5, width: 32, height: 32, zIndex: 3,
-    animation: 'enbx-hanzi-audio-in 0.2s ease-out both' }}>
-    <audio ref={audio} preload='none' />
-    <div style={{ position: 'absolute', inset: 0, background: '#ffffff', borderRadius: 3,
-      boxShadow: '0 0 13px #00000033' }} />
-    <button type='button' aria-label='连续朗读' title={error || '连续朗读'} aria-pressed={playing}
-      disabled={!active} onClick={() => void play()}
-      style={{ position: 'absolute', inset: 4, border: 0, padding: 0, background: 'transparent',
-        color: '#00c881', cursor: active ? 'pointer' : 'default', display: 'flex',
-        alignItems: 'center', justifyContent: 'center' }}>
-      <svg viewBox='0 0 24 24' width='24' height='24' aria-hidden='true' fill='currentColor'>
-        <path d='M5.25 9C6.75 9 9.75 5.25 11.4 5.25v13.5c-1.65 0-4.65-3.75-6.15-3.75H4.125A1.125 1.125 0 0 1 3 13.87v-3.74C3 9.5 3.5 9 4.125 9z' />
-        {playing
-          ? <><path d='M15 9h2v6h-2zm4 0h2v6h-2z' /></>
-          : <path fill='none' stroke='currentColor' strokeWidth='1.6' strokeLinecap='round'
-            d='M15 9.2a4 4 0 0 1 0 5.6m2.8-8a8 8 0 0 1 0 10.4' />}
-      </svg>
-    </button>
-  </div>
-}
-
 export function HanziCardRenderer({ element, scale, resourceMap, active }: {
   element: HanziCardElement; scale: number; resourceMap: Record<string, string>; active: boolean
 }) {
@@ -111,14 +47,11 @@ export function HanziCardRenderer({ element, scale, resourceMap, active }: {
     .filter(Boolean)
   return <SubjectCardFrame element={element} scale={scale} active={active} label="汉字卡片"
     designWidth={180 * Math.max(1, element.characters.length)} designHeight={261}>
-    <style>{`@keyframes enbx-hanzi-audio-in {
-      from { opacity: 0; transform: translateX(0); }
-      to { opacity: 1; transform: translateX(-4px); }
-    }`}</style>
     <div style={{ display: 'flex' }}>
       {element.characters.map((info, index) => <HanziCharacter key={`${index}-${info.hanzi}`} info={info}
         resources={element.pronounceList} resourceMap={resourceMap} active={active} />)}
     </div>
-    <HanziConsecutivePlayer sources={readSources} resourceMap={resourceMap} active={active} />
+    <ConsecutiveAudioPlayer sources={readSources} resourceMap={resourceMap} active={active}
+      label='连续朗读' style={{ left: -40, bottom: 5 }} />
   </SubjectCardFrame>
 }
