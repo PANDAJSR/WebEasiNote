@@ -200,12 +200,13 @@ function JudgeRunner({ definition, resourceMap, session, side, index }: {
     : (effectType === 'Hammer' ? 1000 : 2200)
   const effectVisible = session.phase === 'feedback' && !!result
     && feedbackElapsed >= effectDelay && feedbackElapsed < effectDelay + effectDuration
-  const finishedWinner = session.state === 'finished' && player
+  const finishedWinner = (session.state === 'finished' || session.state === 'finishing') && player
     ? player.score >= (session.players[1 - side]?.score ?? 0)
     : false
+  const finishElapsed = session.state === 'finishing' ? Math.max(0, 2000 - session.remaining) : -1
 
   let frameKind: 'run' | 'win' | 'lost' | 'attack' = 'run'
-  if (session.state === 'finished') frameKind = finishedWinner ? 'win' : 'lost'
+  if (session.state === 'finished' || session.state === 'finishing') frameKind = finishedWinner ? 'win' : 'lost'
   else if (session.phase === 'feedback' && result) {
     if (result === 'correct') frameKind = feedbackElapsed < 880 ? 'attack' : 'win'
     else frameKind = 'lost'
@@ -249,6 +250,11 @@ function JudgeRunner({ definition, resourceMap, session, side, index }: {
       alt='' draggable={false}
       style={{ position: 'absolute', left: centerX - 184, top: 420 + offset, width: 369, height: 358,
         objectFit: 'contain', pointerEvents: 'none', opacity: 0.9 }} />}
+    {finishElapsed >= 0 && finishElapsed < 2000 && finishedWinner &&
+      <img src={judgeAsset(`animation/finishline/finishline${Math.floor(finishElapsed / 100) % 3}.png`)}
+        alt='' draggable={false}
+        style={{ position: 'absolute', left: centerX - 322, top: 540 + offset - 210 - 165,
+          width: 644, height: 330, objectFit: 'contain', pointerEvents: 'none' }} />}
   </>
 }
 
@@ -650,9 +656,9 @@ export function JudgeActivity({ definition, active, width, height, resourceMap }
 
   useEffect(() => () => stopActivityMusic(), [definition])
 
-  // 50ms 节拍推进 Ready-Go、答题倒计时与攻击反馈；同时触发官方音效。
+  // 50ms 节拍推进 Ready-Go、答题倒计时、攻击反馈与末题冲线；同时触发官方音效。
   useEffect(() => {
-    if (!active || state !== 'running') return
+    if (!active || (state !== 'running' && state !== 'finishing')) return
     let last = performance.now()
     let prev = { phase: session.phase, index: session.index, remaining: session.remaining, state: session.state }
     const timer = window.setInterval(() => {
@@ -746,7 +752,7 @@ export function JudgeActivity({ definition, active, width, height, resourceMap }
       {/* 官方跑道：920 宽、6 段 360 高、4 秒滚动一轮。 */}
       <div style={{ position: 'absolute', left: 500, top: 0, width: 920, height: 1080, overflow: 'hidden' }}>
         <div style={{ position: 'absolute', left: 0, top: -360, width: 920, height: 2520,
-          animation: state === 'running' ? 'judge-runway 0.67s linear infinite' : undefined }}>
+          animation: state === 'running' || state === 'finishing' ? 'judge-runway 0.67s linear infinite' : undefined }}>
           {Array.from({ length: 7 }, (_, index) => {
             const normal = imageUrl(resourceMap, definition.judgeAssets?.runway[1])
             return normal ? <img key={index} src={normal} alt='' draggable={false}

@@ -120,13 +120,15 @@ B06「课堂活动基准」第 3 页（`Slide_2`，活动 `54CB4A17088244E29DDC6
   `LoserComeBack`、`LightingAttack/Hit`、`FrozenAttack/Hit`、`HammerAttack/Hit`、`Amazing`、
   `MagicQuestionShow`、`Fireworks`、`ActivityFinish`。所有音效仍受 `IsPlayAudio` 开关控制。
 
-网页状态机时间线为 Ready-Go 3000ms、题号/魔法提示 2000ms、答题 `Interval`、反馈 2000ms；
-官方 Ready-Go 后与每题反馈后都先播放 2 秒 `StoryboardIndexTip`（0→1→0 缩放并上移 700），
-计时器在提示结束后才启动，攻击按 `ActivityAttackType` 枚举顺序循环 `Freeze → Thunder → Press`。
-攻击/受击已按 `JudgePlayerControl.xaml` 的 `StoryboardLightingAttack/Hit`、`StoryboardHammerAttack/Hit`、
-`StoryboardFrozenAttack/Hit` 播放逐帧位图：冻结冰爆、雷球上飞与闪电柱下劈、锤子飞升与砸落烟雾，
+网页状态机时间线为 Ready-Go 3000ms、题号/魔法提示 2000ms、答题 `Interval`、反馈 2000ms，
+末题反馈后再播放 2 秒冲线过场（`StoryboardCutFinishLine` 的 `finishline0/1/2` 每 100ms 循环），
+随后进入结算页；官方 Ready-Go 后与每题反馈后都先播放 2 秒 `StoryboardIndexTip`
+（0→1→0 缩放并上移 700），计时器在提示结束后才启动，攻击按 `ActivityAttackType` 枚举顺序循环
+`Freeze → Thunder → Press`。攻击/受击已按 `JudgePlayerControl.xaml` 的
+`StoryboardLightingAttack/Hit`、`StoryboardHammerAttack/Hit`、`StoryboardFrozenAttack/Hit`
+播放逐帧位图：冻结冰爆、雷球上飞与闪电柱下劈、锤子飞升与砸落烟雾，
 帧间隔、位移缓动与元素偏移取自 11451；有失败者时攻击与受击都延迟 1s 与角色攻击状态对齐。
-冲线特效与角色 fly out/in 位移仍是近似。
+角色 fly out/in 的离场/回场曲线仍是近似。
 自动测试覆盖 XML 嵌入题目、False/缺失答案、计时校验、双人题序、可改选、超时、末题双倍、单题得分、
 暂停、画布挂载、选择模式、离页恢复、结果和重置。选择题另有状态机与 UI 测试，覆盖 Ready-Go、
 单选即提交、多选提交、双方答错、超时、最后一题结束、暂停/恢复、结束页、查看答案与重置。

@@ -12,7 +12,7 @@ export interface JudgePlayer {
   result: 'correct' | 'wrong' | 'timeout' | null
 }
 export interface JudgeSession {
-  state: 'ready' | 'running' | 'paused' | 'finished'
+  state: 'ready' | 'running' | 'paused' | 'finishing' | 'finished'
   phase: 'countdown' | 'delay' | 'answer' | 'feedback'
   index: number
   remaining: number
@@ -54,14 +54,17 @@ export function selectJudge(definition: ActivityDefinition, playerIndex: number,
 /** 仅在统一倒计时结束后结算，选择 false 与未作答 null 必须区分。 */
 export function advanceJudge(definition: ActivityDefinition, milliseconds: number) {
   const session = judgeSession(definition)
-  if (session.state !== 'running' || !Number.isFinite(milliseconds) || milliseconds <= 0) return
+  if (session.state !== 'running' && session.state !== 'finishing') return
+  if (!Number.isFinite(milliseconds) || milliseconds <= 0) return
   const questions = definition.questions!
   const interval = definition.judge?.interval || 7000
-  while (milliseconds > 0 && session.state === 'running') {
+  while (milliseconds > 0 && (session.state === 'running' || session.state === 'finishing')) {
     const consumed = Math.min(milliseconds, session.remaining)
     session.remaining -= consumed
     milliseconds -= consumed
     if (session.remaining > 0) break
+    // 官方 `JudgeRunwayControl` 到终点后先播放 2 秒冲线，再进入结算页。
+    if (session.state === 'finishing') { session.state = 'finished'; break }
     if (session.phase === 'countdown') {
       // 官方 Ready-Go 后先播放题号提示 2 秒，再启动本题计时。
       session.phase = 'delay'
@@ -90,9 +93,14 @@ export function advanceJudge(definition: ActivityDefinition, milliseconds: numbe
       session.phase = 'feedback'
       session.remaining = 2000
     } else {
-      // 反馈结束后进入下一题的题号提示，再启动计时。
+      // 反馈结束后进入下一题的题号提示，再启动计时；末题改为冲线过场。
       session.index++
-      if (session.index >= questions.length) { session.state = 'finished'; break }
+      if (session.index >= questions.length) {
+        session.state = 'finishing'
+        session.remaining = 2000
+        for (const player of session.players) { player.selected = null; player.result = null }
+        break
+      }
       session.phase = 'delay'
       session.remaining = 2000
       for (const player of session.players) { player.selected = null; player.result = null }
