@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { ActivityDefinition, ActivityElement, SlideElement } from '../../types'
 import { ActivityElementRenderer } from './ActivityElementRenderer'
@@ -7,7 +7,7 @@ import {
   createCompetitionPlayers, hitCompetitionMaterial
 } from '../../viewer/activities/competition'
 import { playActivityAudio, startActivityMusic, stopActivityMusic } from '../../viewer/activities/activity-audio'
-import { COMPETITION_GAME_TEXT, COMPETITION_TEXT,
+import { COMPETITION_FONT, COMPETITION_GAME_TEXT, COMPETITION_TEXT,
   competitionStyles as styles, titleFontSize } from './competition-styles'
 
 const BASE = (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/')
@@ -26,15 +26,17 @@ const clock = (milliseconds: number) => {
 const srOnly: CSSProperties = { position: 'absolute', width: 1, height: 1, overflow: 'hidden',
   clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }
 
-interface Feedback {
+interface HitEffect {
+  id: number
   player: number
   correct: boolean
   double: boolean
-  value: number
   combo: number
   left: number
   top: number
-  at: number
+  size: number
+  itemId: string
+  text: string
 }
 
 function imageStyle(width: number, height: number, left: number, top: number): CSSProperties {
@@ -348,12 +350,12 @@ function AnswersScreen({ definition, players, pair, onBack, onReset }: {
   </div>
 }
 
-function MaterialVisual({ element, text, resourceMap }: {
-  element?: ActivityElement; text: string; resourceMap: Record<string, string>
+function MaterialVisual({ element, text, resourceMap, maxSize = 240 }: {
+  element?: ActivityElement; text: string; resourceMap: Record<string, string>; maxSize?: number
 }) {
-  if (!element) return <span style={{ fontSize: 40, fontWeight: 700, color: COMPETITION_TEXT,
+  if (!element) return <span style={{ fontSize: maxSize * 0.167, fontWeight: 700, color: COMPETITION_TEXT,
     textAlign: 'center', lineHeight: 1.15 }}>{text}</span>
-  const size = Math.min(240 / Math.max(1, element.width), 240 / Math.max(1, element.height))
+  const size = Math.min(maxSize / Math.max(1, element.width), maxSize / Math.max(1, element.height))
   return <div style={{ position: 'relative', width: element.width * size, height: element.height * size,
     pointerEvents: 'none' }}>
     <ActivityElementRenderer element={{ ...element, x: 0, y: 0 } as ActivityElement} scale={size}
@@ -361,16 +363,91 @@ function MaterialVisual({ element, text, resourceMap }: {
   </div>
 }
 
-function ComboBadge({ combo }: { combo: number }) {
+/** 官方 `GroupCompetitionControlMultipleCombosControl`：368×56 连击条，0.2s 展开、0.3s 保持、0.2s 收起。 */
+function ComboBadge({ combo, side, k }: { combo: number; side: 0 | 1; k: number }) {
   const digits = String(combo).slice(-2).split('')
-  return <div style={{ display: 'flex', alignItems: 'center', animation: 'competition-combo-in 0.2s ease-out' }}>
+  const width = 368 * k
+  return <div data-competition-combo={combo} style={{ position: 'absolute',
+    left: side === 0 ? 50 * k : 960 - 50 * k - width, top: 100 * k, width, height: 56 * k,
+    display: 'flex', alignItems: 'center', zIndex: 6, transformOrigin: 'top left',
+    animation: 'competition-combo-pop 0.7s linear both', pointerEvents: 'none' }}>
     <img src={generalAsset('multiplecombos.png')} alt='' draggable={false}
-      style={{ width: 256, height: 58, display: 'block' }} />
-    <div style={{ display: 'flex', marginLeft: -8 }}>
+      style={{ width: 256 * k, height: 56 * k, display: 'block' }} />
+    <div style={{ display: 'flex', alignItems: 'center', width: 112 * k }}>
       {digits.map((digit, index) => <img key={index} src={generalAsset(`combos${digit}.png`)} alt=''
-        draggable={false} style={{ width: 56, height: 78, display: 'block' }} />)}
+        draggable={false} style={{ width: 56 * k, height: 78 * k, display: 'block' }} />)}
     </div>
   </div>
+}
+
+/** 官方 `GroupCompetitionControlWrongRedControl`：错误时上下 288 高红条，0.2s/0.3s/0.2s 淡入淡出。 */
+function WrongRed({ side, k, stageHeight }: { side: 0 | 1; k: number; stageHeight: number }) {
+  const height = 288 * k
+  const band: CSSProperties = { position: 'absolute', left: 0, width: 960, height,
+    objectFit: 'fill', pointerEvents: 'none' }
+  return <div data-competition-wrongred={side} style={{ position: 'absolute', left: side * 960, top: 0,
+    width: 960, height: stageHeight, zIndex: 0, pointerEvents: 'none',
+    animation: 'competition-wrongred 0.7s linear both' }}>
+    <img src={competitionAsset('wrongred.png')} alt='' draggable={false}
+      style={{ ...band, top: 0 }} />
+    <img src={competitionAsset('wrongred.png')} alt='' draggable={false}
+      style={{ ...band, top: stageHeight - height, transform: 'rotate(180deg)' }} />
+  </div>
+}
+
+/**
+ * 官方 `GroupCompetitionControlMaterialControl` 的命中原生动画：答对先用 `IsCorrect0..3`
+ * 爆点 0.3s，再上移 200 并淡出得分；答错红色素材抖动后落到屏幕底部，再从原位浮出扣分。
+ */
+function MaterialHitEffect({ effect, element, resourceMap, stageHeight, onDone }: {
+  effect: HitEffect; element?: ActivityElement; resourceMap: Record<string, string>
+  stageHeight: number; onDone: (id: number) => void
+}) {
+  useEffect(() => {
+    const timer = window.setTimeout(() => onDone(effect.id), 1600)
+    return () => window.clearTimeout(timer)
+  }, [effect.id, onDone])
+  const k = effect.size / 240
+  const fall = Math.max(0, stageHeight - effect.top)
+  const scoreTimer = effect.correct ? 300 : 450
+  const scores = effect.double ? [-100 * k, 0] : [0]
+  const scoreText = effect.correct ? '+ 10' : '-5'
+  const scoreColor = effect.correct ? '#FFFF00' : '#FF0000'
+  const vars = { '--rise': `${-200 * k}px`, '--shake': `${-50 * k}px`, '--fall': `${fall}px` } as CSSProperties
+  const scoreBox = <div style={{ position: 'absolute', left: effect.left, top: effect.top,
+    width: effect.size, height: effect.size, zIndex: 7, pointerEvents: 'none', ...vars }}>
+    {scores.map(offset => <div key={offset} style={{ position: 'absolute', left: 0,
+      top: effect.size / 2 + offset, width: '100%', transform: 'translateY(-50%)', opacity: 0,
+      fontSize: 60 * k, fontWeight: 700, lineHeight: 1, color: scoreColor, textAlign: 'center',
+      fontFamily: COMPETITION_FONT, animation: `competition-score-rise 1s ease ${scoreTimer}ms forwards` }}>
+      {scoreText}
+    </div>)}
+  </div>
+
+  if (effect.correct) {
+    return <>
+      <div aria-hidden='true' style={{ position: 'absolute', left: effect.left, top: effect.top,
+        width: effect.size, height: effect.size, zIndex: 7, pointerEvents: 'none' }}>
+        {[0, 1, 2, 3].map(frame => <img key={frame} src={competitionAsset(`iscorrect${frame}.png`)}
+          alt='' draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%',
+            objectFit: 'contain', opacity: 0,
+            animation: `competition-burst-frame ${frame === 3 ? 120 : 60}ms steps(1,end) ${frame * 60}ms forwards` }} />)}
+      </div>
+      {scoreBox}
+    </>
+  }
+
+  return <>
+    <div aria-hidden='true' style={{ position: 'absolute', left: effect.left, top: effect.top,
+      width: effect.size, height: effect.size, zIndex: 7, pointerEvents: 'none', ...vars,
+      filter: 'sepia(1) saturate(6) hue-rotate(-35deg) brightness(0.85)',
+      animation: 'competition-wrong-drop 450ms ease-in-out both' }}>
+      <MaterialVisual element={element} text={effect.text} resourceMap={resourceMap} maxSize={effect.size} />
+      {effect.double && <img src={competitionAsset('doublescore.png')} alt='双倍' draggable={false}
+        style={{ position: 'absolute', right: 60 * k, top: -60 * k, width: 90 * k, height: 76 * k }} />}
+    </div>
+    {scoreBox}
+  </>
 }
 
 export function CompetitionActivity({ definition, elements, resourceMap, active, width, height }: {
@@ -379,15 +456,22 @@ export function CompetitionActivity({ definition, elements, resourceMap, active,
 }) {
   const session = competitionSession(definition)
   const [count, setCount] = useState<2 | 4>(() => session.players.length === 4 ? 4 : 2)
-  const [feedback, setFeedback] = useState<Feedback | null>(null)
+  const [effects, setEffects] = useState<HitEffect[]>([])
+  const effectId = useRef(0)
   const [answers, setAnswers] = useState(false)
   const [, refresh] = useReducer(value => value + 1, 0)
   const config = definition.competition!
   const title = config.title || '分组竞争'
-  const pairs = session.players.length === 4 || (!session.players.length && count === 4) ? 2 : 1
+  const players = session.players.length
+  const pairs = players === 4 || (!players && count === 4) ? 2 : 1
   // 官方单套头部最小宽度 1920，四人时两套双人场地并排。
   const factor = width / (1920 * pairs)
   const stageHeight = height / factor
+  // 四人时每对场地按 2 倍设计尺寸排版，再缩到半屏，和官方两套双屏一致。
+  const k = players === 4 ? 2 : 1
+  const removeEffect = useCallback((id: number) => {
+    setEffects(list => list.filter(effect => effect.id !== id))
+  }, [])
 
   useEffect(() => {
     const pause = () => {
@@ -424,19 +508,13 @@ export function CompetitionActivity({ definition, elements, resourceMap, active,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session.state])
 
-  useEffect(() => {
-    if (!feedback) return
-    const timer = window.setTimeout(() => setFeedback(null), 800)
-    return () => window.clearTimeout(timer)
-  }, [feedback])
-
   const start = () => {
     session.players = createCompetitionPlayers(config, count)
     session.elapsed = 0
     session.countdown = 3000
     session.state = 'running'
     setAnswers(false)
-    setFeedback(null)
+    setEffects([])
     playActivityAudio(definition, 'Button')
     playActivityAudio(definition, 'ReadyGo')
     startActivityMusic(definition, 'GameBack', 0.35)
@@ -445,7 +523,7 @@ export function CompetitionActivity({ definition, elements, resourceMap, active,
   const reset = () => {
     session.players = []; session.elapsed = 0; session.countdown = 0; session.state = 'ready'
     stopActivityMusic()
-    setFeedback(null); setAnswers(false); refresh()
+    setEffects([]); setAnswers(false); refresh()
   }
   const resume = () => {
     if (!active) return
@@ -473,10 +551,12 @@ export function CompetitionActivity({ definition, elements, resourceMap, active,
       @keyframes competition-card-in { from { opacity: 0; transform: translateY(-900px); } 70% { opacity: 1; transform: translateY(0); } 85% { transform: translateY(-20px); } to { transform: translateY(0); } }
       @keyframes competition-ready-pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
       @keyframes competition-go-pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.11); } }
-      @keyframes competition-score-float { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -140px); } }
-      @keyframes competition-combo-in { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
       @keyframes competition-victory-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-      @keyframes competition-wrong-shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+      @keyframes competition-wrongred { 0% { opacity: 0; } 28.57% { opacity: 1; } 71.43% { opacity: 1; } 100% { opacity: 0; } }
+      @keyframes competition-combo-pop { 0% { transform: scale(0); opacity: 0; } 28.57% { transform: scale(1); opacity: 1; } 71.43% { transform: scale(1); opacity: 1; } 100% { transform: scale(0); opacity: 0; } }
+      @keyframes competition-burst-frame { from { opacity: 1; } to { opacity: 0; } }
+      @keyframes competition-score-rise { from { opacity: 1; transform: translateY(-50%); } to { opacity: 0; transform: translateY(calc(-50% + var(--rise))); } }
+      @keyframes competition-wrong-drop { 0% { transform: translateY(0); } 16.6% { transform: translateY(var(--shake)); } 33.3% { transform: translateY(0); } 100% { transform: translateY(var(--fall)); } }
     `}</style>
     <div style={{ ...styles.stage, width: 1920 * pairs, height: stageHeight,
       transform: `scale(${factor})`, transformOrigin: 'top left' }}>
@@ -490,50 +570,56 @@ export function CompetitionActivity({ definition, elements, resourceMap, active,
           {session.state !== 'ready' && leftPlayer && rightPlayer && <CompetitionHeader pair={pair} title={title}
             leftScore={leftPlayer.score} rightScore={rightPlayer.score} time={time}
             active={active && session.state === 'running' && !session.countdown} onPause={pause} />}
+          {effects.filter(effect => !effect.correct && Math.floor(effect.player / 2) === pair).map(effect =>
+            <WrongRed key={`wr${effect.id}`} side={(effect.player % 2) as 0 | 1}
+              k={effect.size / 240} stageHeight={stageHeight} />)}
           {[0, 1].map(side => {
             const playerIndex = pair * 2 + side
             const player = session.players[playerIndex]
+            const materialSize = 240 * k
             return <div key={side} style={{ position: 'absolute', left: side * 960, top: 0, width: 960,
               height: stageHeight, overflow: 'hidden', zIndex: 5 }}>
               {!session.countdown && player?.drops.map((item, index) => {
                 const progress = (session.elapsed - index * timing.interval) / timing.drop
                 if (item.hit || progress < 0 || progress >= 1) return null
-                const top = progress * (stageHeight + 240) - 240
-                const left = index % 2 ? 600 : 120
+                const top = progress * (stageHeight + 240 * k) - 240 * k
+                // 官方 `CalculateDropLocation`：素材中心在 0.367/0.75 处，交替下落。
+                const left = (index % 2 ? 720 : 352.5) - materialSize / 2
                 const hit = () => {
-                  const before = player.score
                   if (!hitCompetitionMaterial(session, playerIndex, index)) return
-                  const delta = player.score - before
                   playActivityAudio(definition, item.correct ? 'CheckAnswer_True' : 'CheckAnswer_Wrong')
-                  setFeedback({ player: playerIndex, correct: item.correct, double: item.double,
-                    value: delta, combo: player.combo, left: side * 960 + left, top, at: performance.now() })
+                  const id = ++effectId.current
+                  setEffects(list => [...list, { id, player: playerIndex, correct: item.correct,
+                    double: item.double, combo: player.combo, left: side * 960 + left, top,
+                    size: materialSize, itemId: item.id, text: item.text }])
                   refresh()
                 }
                 return <button type='button' key={item.id}
-                  style={{ ...styles.button, position: 'absolute', left, top, width: 240, height: 240,
+                  style={{ ...styles.button, position: 'absolute', left, top,
+                    width: materialSize, height: materialSize,
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     filter: 'drop-shadow(0 6px 8px rgba(0,0,0,0.25))' }}
                   aria-label={item.text || '素材'} disabled={!active || session.state !== 'running'}
                   data-competition-item={item.id} data-competition-player={playerIndex}
                   onPointerDown={event => { if (event.button === 0 && active) { event.preventDefault(); hit() } }}
                   onClick={hit}>
-                  <MaterialVisual element={elementById.get(item.id)} text={item.text} resourceMap={resourceMap} />
+                  <MaterialVisual element={elementById.get(item.id)} text={item.text}
+                    resourceMap={resourceMap} maxSize={materialSize} />
                   {item.double && <img src={competitionAsset('doublescore.png')} alt='双倍'
-                    draggable={false} style={{ position: 'absolute', right: 0, top: -60, width: 90, height: 76 }} />}
+                    draggable={false} style={{ position: 'absolute', right: 60 * k, top: -60 * k,
+                      width: 90 * k, height: 76 * k }} />}
                 </button>
               })}
-              {player && !session.countdown && player.combo >= 3 && session.state === 'running'
-                && <div style={{ position: 'absolute', left: 960 / 2, top: 232, transform: 'translateX(-50%)',
-                  zIndex: 6 }}><ComboBadge combo={player.combo} /></div>}
             </div>
           })}
-          {feedback && Math.floor(feedback.player / 2) === pair && <div key={feedback.at} role='status'
-            style={{ position: 'absolute', left: feedback.left + 120, top: feedback.top + 90, zIndex: 7,
-              textAlign: 'center', pointerEvents: 'none', animation: 'competition-score-float 0.8s ease-out forwards' }}>
-            <div style={{ fontSize: 60, fontWeight: 800, color: feedback.correct ? '#FFEB51' : '#FF0000',
-              textShadow: '0 2px 3px rgba(90,50,10,0.6)' }}>{feedback.value > 0 ? '+' : ''}{feedback.value}</div>
-            {feedback.correct && feedback.double && <div style={{ fontSize: 30, fontWeight: 700, color: '#FFEB51' }}>双倍</div>}
-          </div>}
+          {effects.filter(effect => Math.floor(effect.player / 2) === pair).map(effect =>
+            <MaterialHitEffect key={effect.id} effect={effect}
+              element={elementById.get(effect.itemId)} resourceMap={resourceMap}
+              stageHeight={stageHeight} onDone={removeEffect} />)}
+          {effects.filter(effect => effect.correct && effect.combo >= 3
+            && Math.floor(effect.player / 2) === pair).map(effect =>
+            <ComboBadge key={`cb${effect.id}`} combo={effect.combo}
+              side={(effect.player % 2) as 0 | 1} k={effect.size / 240} />)}
         </div>
       })}
       {!!session.countdown && session.state === 'running'

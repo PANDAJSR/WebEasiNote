@@ -55,9 +55,18 @@ REA 静态证据 `ev_5a628d49f4d257013e6cec75855094ce96fc23b8b41ee9643a6cdf1259d
   `victoryspecialeffects.png` 旋转粒子、`score.png` 分数和官方统计文案，以及查看答案/重置入口。
 - 查看答案：官方 `answersbackground.png` 1344×929 面板、`answersitem.png` 600×98 行、答对/答错图标，
   支持“题目答案/作答结果”两个官方标签页；右侧为官方返回/重置按钮。
-- 素材：在各组两列中按保存元素比例渲染，双倍标记使用官方 `doublescore.png`；
-  命中显示官方加减分配色与连击提示，连击达到 3 使用 `multiplecombos.png` + `combosN.png` 数字。
-  命中正确时使用 `iscorrect0-3` 闪烁序列，错误时红色抖动。开局倒数不推进活动时间、禁止计分。
+- 素材：在各组两列中按 `GroupCompetitionHelper.CalculateDropLocation` 的几何下落：偶数素材中心
+  在区域 0.367 处、奇数在 0.75 处，从上边界外 240 线性落到底边；四人模式整对场地按 2 倍设计
+  尺寸排版后缩到半屏，和官方两套双屏一致。双倍标记使用官方 `doublescore.png`（右边距 60、
+  上边距 -60、90×76）。
+- 命中反馈按 `GroupCompetitionControlMaterialControl.xaml` 实现：答对先播放 `iscorrect0-3`
+  （60/60/60/120ms）爆点，再从素材中心上浮 200 并淡出 `+ 10`（双倍叠两层 `+ 10`）；
+  答错素材抖动上移 50 后落到底边，再从原位浮出 `-5`（双倍叠两层 `-5`）。错误同时按
+  `GroupCompetitionControlWrongRedControl` 在上下各显示 288 高 `wrongred.png`，下侧旋转 180°，
+  0.2s 淡入、保持 0.3s、0.2s 淡出。
+- 连击：达到 3 后每次答对都按 `GroupCompetitionControlMultipleCombosControl` 弹出一条
+  368×56 `multiplecombos.png` + `combosN.png` 数字，偶数玩家贴区域左侧、奇数玩家贴右侧，
+  上边距 100；0.2s 展开、保持 0.3s、0.2s 收起。开局倒数不推进活动时间、禁止计分。
 - 倒数：官方 `ActivityReadyGoTimeoutControl.xaml`——`heidileft/right.png` 横条展开，`ready.png`
   再切 `go.png`，约 2.1s 后收起，对应查看器的 3s 倒数窗口。
 
@@ -66,7 +75,7 @@ REA 静态证据 `ev_5a628d49f4d257013e6cec75855094ce96fc23b8b41ee9643a6cdf1259d
 `public/activity-ui/general/`。音效沿用官方 `ActivityAudios.config` 的 GroupCompetition 映射
 （`ReadyGo`、`GameBack`、`CheckAnswer_True/Wrong`、`Victory` 等）。
 
-剩余差异：逐帧下落曲线、错误素材逐帧红色位图与得分文字上浮曲线仍是网页近似；
-四组模式在单画布内并排模拟，不是真正的双屏扩展投影；连击条按玩家所在区域居中，
-未复刻官方按点击位置定位的细节。自动测试覆盖两/四组头部数量、星级设置、
-倒数不扣时/暂停、计分去重、恢复、重置及结果页。
+剩余差异：错误素材的红色位图由 CSS 滤镜近似，未在暂停时冻结命中/红条/连击动画；
+四组模式在单个画布内按官方 2 倍设计尺寸并排缩放，不是真正的双屏扩展投影；
+结果页与胜利粒子仍为网页近似。自动测试覆盖两/四组头部数量、星级设置、
+倒数不扣时/暂停、计分去重、恢复、重置、结果页，以及答对爆点、连击条与答错红条。
