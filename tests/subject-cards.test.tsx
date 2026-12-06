@@ -112,6 +112,35 @@ test('静态预览保留学科卡片外观且不挂载音频，返回授课后�
   } finally { await act(async () => root.unmount()) }
 })
 
+test('汉字卡片连续朗读按钮按保存读音顺序播放，缺资源时隐藏', async () => {
+  dom.HTMLMediaElement.prototype.play = function () {
+    setTimeout(() => this.dispatchEvent(new dom.Event('ended')), 0)
+    return Promise.resolve()
+  }
+  dom.HTMLMediaElement.prototype.pause = function () {}
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<SlideRenderer slide={slide}
+      resourceMap={{ xing: 'blob:xing', hang: 'Resources/hang.mp3' }} />))
+    const button = container.querySelector('[data-hanzi-consecutive] button') as unknown as HTMLButtonElement
+    assert.ok(button)
+    assert.equal(button.getAttribute('aria-label'), '连续朗读')
+    await act(async () => button.click())
+    const audio = container.querySelector('[data-hanzi-consecutive] audio') as unknown as HTMLAudioElement
+    assert.ok(audio?.getAttribute('src')?.endsWith('blob:xing'))
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    assert.equal(button.getAttribute('aria-pressed'), 'false')
+
+    await act(async () => root.render(<SlideRenderer slide={slide} resourceMap={{}} />))
+    assert.equal(container.querySelector('[data-hanzi-consecutive]'), null)
+    await act(async () => root.render(<SlideRenderer slide={slide} isEditMode
+      resourceMap={{ xing: 'blob:xing' }} />))
+    assert.equal(container.querySelector('[data-hanzi-consecutive]'), null)
+  } finally { await act(async () => root.unmount()) }
+})
+
 test('发音暂停、异步播放跨页及卸载清理，资源缺失时禁用', async () => {
   let finish!: () => void
   let pauses = 0
