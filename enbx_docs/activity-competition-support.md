@@ -39,19 +39,34 @@ REA 静态证据 `ev_5a628d49f4d257013e6cec75855094ce96fc23b8b41ee9643a6cdf1259d
 覆盖 Factory、HeaderControl、PlayControl、HudControl；结合 ILSpy 导出的 BAML→XAML
 以及安装目录 `.packages/Activities/GroupCompetition/*.enas` 静态检查。没有执行官方窗口。
 
-- 开始控件：`GroupCompetitionControlPlayControl.xaml` 使用 50% 黑色画布遮罩、794 宽的羊皮纸卡片，
-  顶部题目 64 字号、活动时长 30 字号、星级难度、圆形播放按钮；入场为 450ms 分三段落下/回弹。
-  题目来自 `InteractiveTheme`，现解析为 `competition.title`，XML/JSON 均支持，不存在则显示“分组竞争”。
+- 开始控件：`GroupCompetitionControlPlayControl.xaml` 使用 50% 黑色画布遮罩、794 宽官方
+  `playbackgroundup/down.png` 卡片，顶部题目 64 字号、活动时长 30 字号、星级难度
+  `difficultytype_select/unselect.png`、`peopleunselected/selected.png` 参与人数与 `play.png` 圆形播放按钮；
+  入场按官方 450ms 三段落下/回弹。题目来自 `InteractiveTheme`，现解析为 `competition.title`，
+  XML/JSON 均支持，不存在则显示“分组竞争”。
 - 头部：`GroupCompetitionControlHeaderControl.xaml` 的设计最小宽度 1920，高 212，左右各 294×120
-  计分牌，中部 794×212 横幅，题目居上，`mm:ss` 计时与暂停按钮居下。不再使用通用 Radio 工具栏和白卡片。
+  官方 `scoreboardbackground.png` 计分牌；中部 `groupcompetition_title.png` 734×212 横幅，
+  题目居上（`StringLengthToIntConverter` 的字号 64/48/40/32），`mm:ss` 计时与 `pause.png` 暂停居下。
 - 区域：行为控制器两组在画布中点分隔并创建一个头部；四组在 1/4、3/4 处分隔，左右各创建一个头部。
-  查看器使用两套 1920 双人设计区域并排缩放，所有区域仍在幻灯片坐标层，不修改原背景。
-- 暂停：50% 遮罩、羊皮纸标题和继续/重置两个圆形按钮。重置回到设置页，再开始会重新排列素材。
-- 结果：两张结果牌并排、胜负/平局、各组分数和统计，以及重置入口；四组各双人区域独立比较。
-- 素材：不再限制为 160×80 小缩略图，在各组两列中按比例放大到可点选尺寸；使用保存素材自身的主题和文字。
-  命中显示加减分及连击提示，双倍显示 ×2。开局倒数期间不推进活动时间、禁止计分；暂停也冻结倒数。
+  查看器使用两套 1920 双人设计区域并排缩放，所有区域仍在幻灯片坐标层，不修改原背景；
+  中间分隔线使用官方 `partingline.png`。
+- 暂停：50% 遮罩、官方 `pausebackground.png` 788×488 面板和继续/重置两个官方圆形按钮。
+- 结果：官方 `resultbackground.png` 794×488 结果牌并排、`victory.png`/`drew.png` 胜负平局、
+  `victoryspecialeffects.png` 旋转粒子、`score.png` 分数和官方统计文案，以及查看答案/重置入口。
+- 查看答案：官方 `answersbackground.png` 1344×929 面板、`answersitem.png` 600×98 行、答对/答错图标，
+  支持“题目答案/作答结果”两个官方标签页；右侧为官方返回/重置按钮。
+- 素材：在各组两列中按保存元素比例渲染，双倍标记使用官方 `doublescore.png`；
+  命中显示官方加减分配色与连击提示，连击达到 3 使用 `multiplecombos.png` + `combosN.png` 数字。
+  命中正确时使用 `iscorrect0-3` 闪烁序列，错误时红色抖动。开局倒数不推进活动时间、禁止计分。
+- 倒数：官方 `ActivityReadyGoTimeoutControl.xaml`——`heidileft/right.png` 横条展开，`ready.png`
+  再切 `go.png`，约 2.1s 后收起，对应查看器的 3s 倒数窗口。
 
-查看器的羊皮纸、按钮和装饰为 SVG/CSS 重绘，没有打包官方安装目录的专有位图。已实现界面结构、
-450ms 入场与基础 3 秒倒数，但倒数分段时长属查看器选择，未核实官方 ReadyGo 时间线。官方提示贴图、
-音效、胜利粒子、精确下落/点击动画、结果答案明细和双屏投影仍未实现，不能宣称逐像素一致。
-自动测试覆盖两/四组头部数量、星级设置、倒数不扣时/暂停、计分去重、恢复、重置及结果页。
+官方位图已从 11451 安装包 `UI_/ActivityResource/GroupCompetition` 复制到
+`public/activity-ui/competition/`，通用图（计分牌、暂停、播放、结果、标签页等）在
+`public/activity-ui/general/`。音效沿用官方 `ActivityAudios.config` 的 GroupCompetition 映射
+（`ReadyGo`、`GameBack`、`CheckAnswer_True/Wrong`、`Victory` 等）。
+
+剩余差异：逐帧下落曲线、错误素材逐帧红色位图与得分文字上浮曲线仍是网页近似；
+四组模式在单画布内并排模拟，不是真正的双屏扩展投影；连击条按玩家所在区域居中，
+未复刻官方按点击位置定位的细节。自动测试覆盖两/四组头部数量、星级设置、
+倒数不扣时/暂停、计分去重、恢复、重置及结果页。
