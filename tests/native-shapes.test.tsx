@@ -9,6 +9,7 @@ import { parseShapeElement } from '../src/enbx/shapes'
 import { bezierArrowReferences, bezierPathBounds } from '../src/enbx/bezier-path-bounds'
 import { getShapeGeometry } from '../src/rendering/shapeGeometry'
 import { ShapeRenderer } from '../src/components/ShapeRenderer'
+import { ShapeInlineText } from '../src/components/shape-renderer/ShapeInlineText'
 import { getStaticPlan, isStaticRun } from '../src/rendering/staticPlan'
 import type { ShapeElement } from '../src/enbx/shapes'
 import type { SlideData } from '../src/types'
@@ -110,4 +111,29 @@ test('多色复合形状不进入单色静态缓存', () => {
   const page = { id: 's', width: 1280, height: 720, animations: [], elements:
     Array.from({ length: 32 }, (_, i) => ({ ...source, id: `fire-${i}`, staticCacheSafe: true })) } as unknown as SlideData
   assert.equal(getStaticPlan(page).filter(isStaticRun).length, 0)
+})
+
+test('自定义文本框位置消费 TextWidth/TextMargin/TextContainerMargin', () => {
+  const shape = parseShapeElement(new dom.DOMParser().parseFromString(`<Shape>
+    <Geometry><PresetGeometry><GeometryType>Rectangle</GeometryType></PresetGeometry></Geometry>
+    <Background><ColorBrush>#FFFFFFFF</ColorBrush></Background>
+    <Foreground><ColorBrush>#FF000000</ColorBrush></Foreground>
+    <Path>M0,0L100,0 100,40 0,40z</Path>
+    <Id>custom-text</Id><X>0</X><Y>0</Y><Width>100</Width><Height>40</Height>
+    <IsTextLocationCustomize>True</IsTextLocationCustomize>
+    <TextWidth>80</TextWidth><TextMargin>5,2,5,2</TextMargin>
+    <TextContainerMargin>10,3,10,3</TextContainerMargin>
+    <InlineText><RichText><VerticalTextAlignment>Center</VerticalTextAlignment><TextLines>
+      <TextLine><TextRuns><TextRun><Text>标题</Text><FontSize>20</FontSize></TextRun></TextRuns></TextLine>
+    </TextLines></RichText></InlineText>
+  </Shape>`, 'text/xml').documentElement as unknown as Element)!
+  assert.deepEqual(shape.textLayout, { width: 80,
+    margin: { left: 5, top: 2, right: 5, bottom: 2 },
+    containerMargin: { left: 10, top: 3, right: 10, bottom: 3 } })
+  const html = renderToStaticMarkup(<ShapeInlineText element={shape} scale={1} visualPadding={2} />)
+  // left = visualPadding 2 + containerMargin.left 10 + margin.left 5；width = 80 - 5 - 5。
+  assert.ok(html.includes('top:7px'))
+  assert.ok(html.includes('left:17px'))
+  assert.ok(html.includes('width:70px'))
+  assert.ok(html.includes('height:30px'))
 })

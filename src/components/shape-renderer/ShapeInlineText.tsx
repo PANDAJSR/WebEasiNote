@@ -26,9 +26,21 @@ function buildTextGradient(run: NonNullable<ShapeElement['inlineText']>[number][
 }
 
 export function ShapeInlineText({ element, scale, visualPadding }: { element: ShapeElement; scale: number; visualPadding: number }) {
-  const { inlineText, width, height } = element
+  const { inlineText, width, height, textLayout } = element
   const verticalAlignment = element.inlineTextVerticalAlignment || 'Top'
-  const extraHorizontalPadding = 10 * scale
+  // 官方 IsTextLocationCustomize=True 后直接用保存的 TextWidth/TextMargin/TextContainerMargin，
+  // 不再套用按形状类型推导的默认 10px 内缩。
+  const custom = !!textLayout
+  const extraHorizontalPadding = custom ? 0 : 10 * scale
+  const layoutLeft = custom ? (textLayout.containerMargin.left + textLayout.margin.left) * scale : 0
+  const layoutTop = custom ? (textLayout.containerMargin.top + textLayout.margin.top) * scale : 0
+  const layoutWidth = custom
+    ? Math.max(0, textLayout.width - textLayout.margin.left - textLayout.margin.right) * scale
+    : width * scale
+  const layoutHeight = custom
+    ? Math.max(0, height - textLayout.containerMargin.top - textLayout.containerMargin.bottom
+      - textLayout.margin.top - textLayout.margin.bottom) * scale
+    : height * scale
   // 官方 TextBlock 从顶部开始排版溢出内容，Chromium 的居中会上下均分。
   const containerRef = useRef<HTMLDivElement>(null)
   const [contentOverflows, setContentOverflows] = useState(false)
@@ -97,10 +109,10 @@ export function ShapeInlineText({ element, scale, visualPadding }: { element: Sh
         ref={containerRef}
         style={{
           position: 'absolute',
-          top: visualPadding * scale,
-          left: visualPadding * scale,
-          width: width * scale,
-          height: height * scale,
+          top: visualPadding * scale + layoutTop,
+          left: visualPadding * scale + layoutLeft,
+          width: layoutWidth,
+          height: layoutHeight,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',

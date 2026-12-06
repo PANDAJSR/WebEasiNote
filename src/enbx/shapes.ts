@@ -10,6 +10,12 @@ import { parsePenSetting } from '../rendering/shape-pen'
 import { normalizeSeewoPath } from './seewo-path'
 import { buildShapeLayers } from './shape-layers'
 
+function parseThickness(raw: string | null | undefined) {
+  const parts = (raw || '').split(',').map(value => parseFloat(value))
+  if (parts.length !== 4 || !parts.every(Number.isFinite)) return null
+  return { left: parts[0], top: parts[1], right: parts[2], bottom: parts[3] }
+}
+
 /** 读取官方 Line/HeadEnd|TailEnd/Type 是否为 Arrow（官方判定为 Type != None） */
 function readArrowEnabled(shapeNode: Element, endTag: 'HeadEnd' | 'TailEnd'): boolean {
   const lineNode = getDirectChildElement(shapeNode, 'Line')
@@ -54,6 +60,12 @@ export interface ShapeElement {
   inlineText?: TextLine[]
   /** 形状内联文本在形状内的垂直对齐（`RichText/VerticalTextAlignment`）。 */
   inlineTextVerticalAlignment?: 'Top' | 'Center' | 'Bottom'
+  /** 官方 `TextEditorLocationInfo` 的自定义文本框位置（`IsTextLocationCustomize=True`）。 */
+  textLayout?: {
+    width: number
+    margin: { left: number; top: number; right: number; bottom: number }
+    containerMargin: { left: number; top: number; right: number; bottom: number }
+  }
   borderWidth?: number
   borderColor?: string
   lineType?: string
@@ -254,6 +266,18 @@ export function parseShapeElement(shapeNode: Element): ShapeElement | null {
       }
     }
 
+    // 官方仅当 IsTextLocationCustomize=True 时使用保存的 TextWidth/TextMargin/TextContainerMargin。
+    let textLayout: ShapeElement['textLayout']
+    const textLocationCustomized =
+      (getDirectChildText(shapeNode, 'IsTextLocationCustomize') || '').trim().toLowerCase() === 'true'
+    const savedTextWidth = parseFloat(getDirectChildText(shapeNode, 'TextWidth') || '')
+    const textMargin = parseThickness(getDirectChildText(shapeNode, 'TextMargin'))
+    const textContainerMargin = parseThickness(getDirectChildText(shapeNode, 'TextContainerMargin'))
+    if (textLocationCustomized && Number.isFinite(savedTextWidth) && savedTextWidth >= 0
+      && textMargin && textContainerMargin) {
+      textLayout = { width: savedTextWidth, margin: textMargin, containerMargin: textContainerMargin }
+    }
+
     // 解析阴影效果（可选）
     let shadow: ShapeElement['shadow'] | undefined
     let reflection: ShapeElement['reflection'] | undefined
@@ -345,6 +369,7 @@ export function parseShapeElement(shapeNode: Element): ShapeElement | null {
       adjustPairs: adjustPairs.length > 0 ? adjustPairs : undefined,
       inlineText,
       inlineTextVerticalAlignment,
+      textLayout,
       borderWidth: stroke.width > 0 ? stroke.width : undefined,
       borderColor: stroke.width > 0 ? foregroundColor : undefined,
       lineType: lineType !== 'None' ? lineType : undefined,
