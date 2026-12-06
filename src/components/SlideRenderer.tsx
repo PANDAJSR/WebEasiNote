@@ -392,7 +392,8 @@ export function SlideRenderer({
           const chrome = definition.choice || definition.judge
           return chrome ? <QuestionActivityChrome key={definition.id} title={chrome.title} interval={chrome.interval} /> : null
         })}
-        {!isEditMode && !interacting && slideIndex === currentIndex && <ActivityOverlays slide={slide} resourceMap={resourceMap} scale={scale} />}
+        {!isEditMode && !interacting && slideIndex === currentIndex && <ActivityOverlays slide={slide}
+          resourceMap={resourceMap} scale={scale} playback={activity} />}
       </div>
       {!isEditMode && playbackSelection?.enabled && <PlaybackSelectionOverlay key={`${slide.id}:${annotation?.epoch ?? 0}`}
         slide={slide} scale={scale} selection={playbackSelection} elementDisplayStyles={elementDisplayStyles}
@@ -401,7 +402,8 @@ export function SlideRenderer({
       {!isEditMode && annotation && (annotation.state.frozen || ['pen', 'eraser', 'stroke-eraser'].includes(annotation.state.tool))
         && <AnnotationSurface key={`${slide.id}:${annotation.epoch}`} slide={slide} scale={scale}
           annotation={annotation} onPreview={setInkPreview} />}
-      {!isEditMode && slideIndex === currentIndex && <ActivityControls playback={activity} paused={interacting} />}
+      {!isEditMode && slideIndex === currentIndex && <ActivityControls playback={activity}
+        paused={interacting} scale={scale} width={slide.width} />}
     </div>
   )
 }
